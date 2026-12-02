@@ -6,9 +6,9 @@
 
 For each shell script the range adds or modifies, and that has a test beside it
 (`x` is tested by `x.test.sh`), mutate makes small changes to the changed lines
-one at a time: a comparison flipped, a negation dropped, `&&` and `||`
-swapped, an exit status inverted, a guard line deleted, an item dropped from a
-`for` list. After each it runs the test. A mutant the test fails on is
+one at a time: a comparison flipped (including the old test(1) `-a`/`-o`), a
+negation dropped, `&&` and `||` swapped, an exit status inverted, a guard line
+deleted, an item dropped from a `for` list. After each it runs the test. A mutant the test fails on is
 `killed`; one it passes on `survived`: a change like that would go unnoticed.
 A mutant that `bash -n` rejects is `invalid` and not counted.
 
@@ -61,6 +61,7 @@ SHELL_SWAPS = [
     ("-gt -> -le", r" -gt ", " -le "), ("-le -> -gt", r" -le ", " -gt "),
     ("== -> !=", r" == ", " != "), ("!= -> ==", r" != ", " == "),
     ("-z -> -n", r" -z ", " -n "), ("-n -> -z", r" -n ", " -z "),
+    ("-a -> -o", r" -a ", " -o "),
     ("&& -> ||", r" && ", " || "), ("|| -> &&", r" \|\| ", " && "),
     ("drop !", r"(?:(?<=^)|(?<=[\s(]))! ", ""),
     ("exit 0 -> exit 1", r"\bexit 0\b", "exit 1"),
