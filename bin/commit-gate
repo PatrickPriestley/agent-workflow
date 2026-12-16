@@ -17,7 +17,7 @@ set -uo pipefail
 self="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 marker="# installed by commit-gate"
 hooks=(pre-commit commit-msg)
-attribution_re='^[[:space:]]*(>[[:space:]]*)?((co-authored-by|claude-session)[[:space:]]*:|([^[:alnum:][:space:]]{1,8}[[:space:]]*)?generated (with|by) \[?(claude|codex|cursor|copilot|gemini|chatgpt))'
+attribution_re='^[[:space:]]*(>[[:space:]]*)?((co-authored-by|claude-session)[[:space:]]*:|([^[:alnum:][:space:]]{1,8}[[:space:]]*)?generated (with|by) \[?(claude|codex|cursor|copilot|gemini|chatgpt|windsurf))'
 conventional_re='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: [^[:space:]]'
 git_subject_re='^(Merge |Revert "|fixup! |squash! |amend! )'
 
@@ -114,7 +114,8 @@ case "${1:-}" in
               done)"
           if [ -n "$bad" ]; then
             printf '%s\n' "$bad" | sed 's/^/  /' >&2
-            die "commit refused: these added lines carry AI attribution. Remove them, or commit with --no-verify and say why."
+            n="$(printf '%s' "$bad" | wc -l)"
+            die "commit refused: $n added line(s) carry AI attribution. Remove them, or commit with --no-verify and say why."
           fi
         fi
         cmd="$(git config commitgate.test || true)"
