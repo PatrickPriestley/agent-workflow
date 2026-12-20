@@ -46,5 +46,24 @@ has "$w" "run: bash plugins/change-record/store/schema.test.sh"
 it "this test runs in CI"
 has "$w" "run: bash bin/ci-workflow.test.sh"
 
+# ---- the docs site (record docs/changes/2026-12-20-docs-site.md) ------------------------
+site="$(grep -v '^ *#' "$root/.github/workflows/docs-site.yml" 2>/dev/null)"
+cfg="$(grep -v '^ *#' "$root/mkdocs.yml" 2>/dev/null)"
+
+it "the docs site is built on a pull request that touches the docs, and on main"
+has "$site" "pull_request:"; has "$site" "branches: [main]"; has "$site" "- 'docs/**'"; has "$site" "- 'mkdocs.yml'"
+
+it "the site generator is installed at one fixed version"
+has "$site" "pip install mkdocs-material==9.8.3"
+
+it "only a run on main publishes, and only the publishing job may write to Pages"
+has "$site" "if: github.event_name != 'pull_request'"
+assert_eq 1 "$(printf '%s\n' "$site" | grep -c 'pages: write')"
+assert_eq "permissions:   contents: read" "$(printf '%s\n' "$site" | grep -A1 '^permissions:' | tr '\n' ' ' | sed 's/ $//')"
+
+it "the site is built from docs/, and the build folder is not committed"
+has "$cfg" "docs_dir: docs"; has "$cfg" "site_dir: _site"
+has "$(cat "$root/.gitignore")" "_site/"
+
 printf 'passed=%d failed=%d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
