@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# record-check: a pull request names a valid change record, or declares itself tier 0.
+# record-check: a pull request names a valid change record, carries a tier 1 record in its
+# body, or declares itself tier 0.
 #
 #   record-check [BASE..HEAD] [--body FILE] [--github]
 #
 # The record is the one a `Change: docs/changes/<id>.md` line in the PR body (--body FILE)
 # names, else the first record path mentioned in the body at a path boundary, else the one
 # record file added or changed in the range (README.md and TEMPLATE.md never count).
-# A body line `Tier: 0` passes with no record. The record is read at the head commit; its
+# A body line `Tier: 0` passes with no record. With no record file, a body line `Tier: 1`
+# makes the body itself the record: it must have the sections Goal, Probed facts, Decisions,
+# Checks and Outcome, and the check prints an empty record path. A body with both lines
+# fails. A record file is read at the head commit; its
 # frontmatter must carry id (equal to the file name), tier (0, 1 or 2) and status (open,
 # approved, done or abandoned); it must have the sections Goal, Probed facts, Decisions,
 # Tasks, Checks and Outcome, and for tier 2 also Problem, Requirements and "Options and
@@ -99,10 +103,11 @@ if [ -z "$record" ]; then
   while IFS= read -r p; do is_record_path "$p" && { record="$p"; break; }; done \
     < <(printf '%s\n' "$body" | grep -oE "(^|[^[:alnum:]_./-])$path_re" | sed -E 's#^[^d]*##' || true)
 fi
-tier0_declared=false
+tier0_declared=false; tier1_declared=false
 # A here-string, not a pipe: under pipefail, grep -q quitting at its first match can kill the
 # writer with SIGPIPE and turn a match into a failure.
 grep -qiE '^[[:space:]]*\**tier\**[[:space:]]*:[[:space:]]*\**0\**[[:space:]]*$' <<< "$body" && tier0_declared=true
+grep -qiE '^[[:space:]]*\**tier\**[[:space:]]*:[[:space:]]*\**1\**[[:space:]]*$' <<< "$body" && tier1_declared=true
 if [ -z "$record" ]; then
   changed=()
   # -z: git would otherwise C-quote a non-ASCII name under core.quotePath, and the quotes
@@ -113,8 +118,18 @@ if [ -z "$record" ]; then
   [ "${#changed[@]}" -eq 1 ] && record="${changed[0]}"
 fi
 if [ -z "$record" ]; then
+  if $tier0_declared && $tier1_declared; then problem "the PR body declares both Tier: 0 and Tier: 1; keep the one that is true"; report; fi
   $tier0_declared && finish 0 ""
-  problem "no change record: name docs/changes/<id>.md in the PR body (or change exactly one), or declare 'Tier: 0' for a change with no behaviour change"
+  if $tier1_declared; then
+    # A tier 1 record has no gate, so it is written in the PR body and no file is kept. It
+    # has the sections of a record file except Tasks: a tier 1 change is one PR.
+    for s in "Goal" "Probed facts" "Decisions" "Checks" "Outcome"; do
+      grep -qE "^## $s[[:space:]]*$" <<< "$body" || problem "the tier 1 record in the PR body has no section: $s"
+    done
+    [ "${#problems[@]}" -eq 0 ] || report
+    finish 1 ""
+  fi
+  problem "no change record: name docs/changes/<id>.md in the PR body (or change exactly one), write a tier 1 record in the PR body under a 'Tier: 1' line, or declare 'Tier: 0' for a change with no behaviour change"
   report
 fi
 case "$record" in *$'\n'*|*$'\r'*)
