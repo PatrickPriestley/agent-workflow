@@ -18,10 +18,11 @@ index page only, no Pages site.
   inside a code fence before the real title.
 - Verified: every record, plan and design note is named `YYYY-MM-DD-<slug>.md`, so the file
   name gives the date and a reverse sort of names is newest first.
-- Assumed until the first push: GitHub shows `docs/README.md` rendered under the file list of
-  the `docs/` folder. To be checked on the pull request's branch.
-- Assumed until CI runs: the script behaves the same on macOS (bash 3.2, BSD awk and sort).
-  It is written without arrays, `mapfile`, `gsub` backslash replacements or GNU-only flags.
+- Probed (`gh api repos/PatrickPriestley/agent-workflow/readme/docs?ref=feat/docs-index`):
+  GitHub returns `docs/README.md` as the README of `docs/` and renders its four tables.
+  The folder page itself was not opened in a browser.
+- Probed (CI run 50669319982, job `test (macos-latest)`): the `docs-index` suite and the
+  `--check` step pass on macOS.
 
 ## Decisions
 
