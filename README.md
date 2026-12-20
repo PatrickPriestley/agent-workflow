@@ -239,6 +239,17 @@ the added lines per commit, to show where to split; `feature-loop` says how. `ag
 code` warns on stderr for such a range, and the `pr size` CI job annotates the pull request.
 Neither blocks anything.
 
+## Docs index
+
+`docs/README.md` lists every change record, plan and design note under `docs/`, newest first,
+and GitHub shows it under the file list of that folder. It is generated:
+
+    bin/docs-index            # write docs/README.md
+    bin/docs-index --check    # exit 1 if it is out of date; CI runs this
+
+After adding a page under `docs/` or changing a title, tier or status, run `bin/docs-index` and
+commit the result with the change.
+
 ## PR-Agent
 
 [PR-Agent](https://github.com/The-PR-Agent/pr-agent) can review each pull request on GitHub as
@@ -294,6 +305,7 @@ tracked files because PR-Agent reads the working tree. Each run is kept in `.git
     bash bin/commit-gate.test.sh
     bash bin/agent-review.test.sh
     bash bin/pr-size.test.sh
+    bash bin/docs-index.test.sh
     bash pr-agent/pr-agent.test.sh   # needs python3 3.11 or later
     bash pr-agent/try.test.sh
     bash pr-agent/workflow.test.sh
