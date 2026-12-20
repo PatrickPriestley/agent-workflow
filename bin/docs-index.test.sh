@@ -39,6 +39,12 @@ newer="$(line_of "2026-11-17-later.md")"; older="$(line_of "2026-11-08-first.md"
 it "says how many pages it wrote"
 has "$out" "docs-index: wrote docs/README.md (2 pages)"
 
+it "says 1 page, not 1 pages"
+tree one
+record 2026-11-08-first.md 1 done "The first thing is true"
+run
+has "$out" "docs-index: wrote docs/README.md (1 page)"
+
 it "leaves README.md and TEMPLATE.md out, in every folder, and never lists the index itself"
 tree skip
 record 2026-11-08-first.md 1 done "The first thing is true"
