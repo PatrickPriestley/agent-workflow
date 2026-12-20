@@ -302,7 +302,7 @@ assert_eq 0 "$rc"; has "$out" "record=docs/changes/2026-11-07-y.md"
 it "a body that declares Tier: 0 and Tier: 1 fails: it must say which"
 repo b-both; printf 'bye\n' >> lib.txt; commit "feat: x"
 out="$(bash "$RC" --body "$(body "$(t1body)"$'\nTier: 0')" 2>&1)"; rc=$?
-assert_eq 1 "$rc"; has "$out" "declares both Tier: 0 and Tier: 1"
+assert_eq 1 "$rc"; assert_eq "record-check: the PR body declares both Tier: 0 and Tier: 1; declare one of them" "$out"
 
 it "Tier: 2 in the body is not a record: tier 2 needs its file"
 repo b-t2; printf 'bye\n' >> lib.txt; commit "feat: x"

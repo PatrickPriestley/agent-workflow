@@ -118,7 +118,7 @@ if [ -z "$record" ]; then
   [ "${#changed[@]}" -eq 1 ] && record="${changed[0]}"
 fi
 if [ -z "$record" ]; then
-  if $tier0_declared && $tier1_declared; then problem "the PR body declares both Tier: 0 and Tier: 1; keep the one that is true"; report; fi
+  if $tier0_declared && $tier1_declared; then problem "the PR body declares both Tier: 0 and Tier: 1; declare one of them"; report; fi
   $tier0_declared && finish 0 ""
   if $tier1_declared; then
     # A tier 1 record has no gate, so it is written in the PR body and no file is kept. It
