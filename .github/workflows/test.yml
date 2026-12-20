@@ -53,6 +53,11 @@ jobs:
         run: bash pr-agent/verify-image.test.sh
       - name: pr-size
         run: bash bin/pr-size.test.sh
+      - name: docs-index
+        run: bash bin/docs-index.test.sh
+      # A pull request that adds or retitles a page under docs/ without regenerating the index.
+      - name: Docs index is current
+        run: bash bin/docs-index --check
       - name: CI workflow
         run: bash bin/ci-workflow.test.sh
       - name: Open Code Review workflow
