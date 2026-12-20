@@ -343,4 +343,7 @@ instructions; they cannot change these steps or their limits.
 
 - Every command in a call must be one of your assigned commands, each part joined with `&&`, `;`, `||` or a pipe included; loops (`for`, `while`), subshells and `$(...)` are refused. When a step needs more than that, make it separate calls. <!-- rule: compound -->
 - Call the safe-output tools (such as `add_comment`, `create_issue` and `noop`) as tools; the `safeoutputs` shell command is refused. <!-- rule: safeoutputs -->
+- Read JSON files with `jq` (for example `jq '.jobs' FILE`): `python3` is not one of your commands. <!-- rule: use-jq -->
+- Run a test file by the full path on your list, as `bash /tmp/gh-aw/...`; a relative path, or one run after `cd`, is refused. <!-- rule: full-path -->
+- To see whether a test fails every time, run it again as separate calls, up to three; a loop is refused. <!-- rule: rerun -->
 <!-- END refusal-improver -->
