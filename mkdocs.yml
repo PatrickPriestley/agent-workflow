@@ -1,0 +1,17 @@
+# The docs site: every markdown page under docs/, built by .github/workflows/docs-site.yml
+# and served by GitHub Pages. docs/README.md, which bin/docs-index writes, is the home page.
+site_name: agent-workflow docs
+site_url: https://patrickpriestley.github.io/agent-workflow/
+repo_url: https://github.com/PatrickPriestley/agent-workflow
+docs_dir: docs
+site_dir: _site
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - search.highlight
+    - toc.follow
+plugins:
+  - search
+exclude_docs: |
+  TEMPLATE.md

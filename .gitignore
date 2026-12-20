@@ -8,3 +8,6 @@ __pycache__/
 
 # Hegel's local example database, written when properties/ run
 .hegel/
+
+# the docs site, built by mkdocs build
+_site/
