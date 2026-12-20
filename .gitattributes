@@ -1,1 +1,2 @@
 .github/workflows/*.lock.yml linguist-generated=true
+docs/README.md linguist-generated=true
