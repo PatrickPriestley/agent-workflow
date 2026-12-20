@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Tests for docs-index: a docs/ tree built in a scratch directory, and the real CI workflow
+# read as text (design note docs/plans/2026-12-20-docs-index.md).
+set -u
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "$here/.." && pwd)"
+DI="$here/docs-index"
+TMPROOT="$(mktemp -d)"; trap 'rm -rf "$TMPROOT"' EXIT
+pass=0; fail=0; CURRENT=""
+it() { CURRENT="$1"; }
+ok()  { pass=$((pass+1)); printf '  ok   %s\n' "$CURRENT"; }
+bad() { fail=$((fail+1)); printf '  FAIL %s\n       %s\n' "$CURRENT" "$1"; }
+assert_eq()  { [ "$1" = "$2" ] && ok || bad "expected [$1] got [$2]"; }
+has()  { printf '%s' "$1" | grep -qF -- "$2" && ok || bad "missing [$2] in: $(printf '%s' "$1" | head -c 700)"; }
+lacks() { printf '%s' "$1" | grep -qF -- "$2" && bad "unexpected [$2] in: $(printf '%s' "$1" | head -c 700)" || ok; }
+
+tree() { T="$TMPROOT/$1"; mkdir -p "$T/docs"; }  # an empty docs/ tree; T is its root
+record() {  # record NAME TIER STATUS TITLE: a change record with frontmatter
+  mkdir -p "$T/docs/changes"
+  printf -- '---\nid: %s\ntier: %s\nstatus: %s\nrequester: someone\napprovers: []\n---\n# %s\n\n## Goal\n\ntext\n' \
+    "${1%.md}" "$2" "$3" "$4" > "$T/docs/changes/$1"
+}
+page() { mkdir -p "$T/docs/$(dirname "$1")"; printf '# %s\n\ntext\n' "$2" > "$T/docs/$1"; }  # page PATH TITLE
+run() { out="$(bash "$DI" --root "$T" "$@" 2>&1)"; rc=$?; idx="$(cat "$T/docs/README.md" 2>/dev/null)"; }
+line_of() { printf '%s\n' "$idx" | grep -nF -- "$1" | head -n1 | cut -d: -f1; }
+
+it "lists change records newest first with title, tier, status and a link"
+tree records
+record 2026-11-08-first.md 1 done "The first thing is true"
+record 2026-11-17-later.md 2 approved "A later thing is true"
+run
+assert_eq 0 "$rc"
+has "$idx" "## Change records (2)"
+has "$idx" "| Date | Record | Tier | Status |"
+has "$idx" "| 2026-11-17 | [A later thing is true](changes/2026-11-17-later.md) | 2 | approved |"
+has "$idx" "| 2026-11-08 | [The first thing is true](changes/2026-11-08-first.md) | 1 | done |"
+newer="$(line_of "2026-11-17-later.md")"; older="$(line_of "2026-11-08-first.md")"
+[ -n "$newer" ] && [ -n "$older" ] && [ "$newer" -lt "$older" ] && ok || bad "newest is not first: lines [$newer] [$older]"
+it "says how many pages it wrote"
+has "$out" "docs-index: wrote docs/README.md (2 pages)"
+
+it "leaves README.md and TEMPLATE.md out, in every folder, and never lists the index itself"
+tree skip
+record 2026-11-08-first.md 1 done "The first thing is true"
+page changes/README.md "Change records"; page changes/TEMPLATE.md "the outcome"
+page plans/README.md "About plans"; page README.md "Old index"
+run
+has "$idx" "## Change records (1)"
+lacks "$idx" "changes/README.md"; lacks "$idx" "TEMPLATE.md"; lacks "$idx" "plans/README.md"
+lacks "$idx" "(README.md)"; lacks "$idx" "## Plans"; lacks "$idx" "## Other pages"
+
+it "lists every other folder under a heading made from its name, with the date from the file name"
+tree folders
+page plans/2026-11-02-size.md "PR size"; page plans/2026-11-24-probe.md "Probe loop"
+page design/2026-11-07-one-record.md "One record"
+page intent/0001-test-gate.md "Intent: a gate"
+run
+has "$idx" "## Plans (2)"; has "$idx" "## Design (1)"; has "$idx" "## Intent (1)"
+has "$idx" "| Date | Page |"
+has "$idx" "| 2026-11-24 | [Probe loop](plans/2026-11-24-probe.md) |"
+has "$idx" "| 2026-11-07 | [One record](design/2026-11-07-one-record.md) |"
+it "a page whose name starts with no date shows - for it"
+has "$idx" "| - | [Intent: a gate](intent/0001-test-gate.md) |"
+it "puts change records first, the other folders in name order, and loose pages last"
+tree order
+page reusable.md "Reusable workflows"; page plans/2026-11-02-size.md "PR size"
+page design/2026-11-07-one-record.md "One record"
+record 2026-11-08-first.md 1 done "The first thing is true"
+run
+a="$(line_of "## Change records")"; b="$(line_of "## Design")"; c="$(line_of "## Plans")"; d="$(line_of "## Other pages (1)")"
+[ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ -n "$d" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ] && [ "$c" -lt "$d" ] && ok || bad "order is [$a] [$b] [$c] [$d]"
+has "$idx" "| - | [Reusable workflows](reusable.md) |"
+
+it "leaves out a folder with no pages, and one that holds no markdown"
+tree empty
+record 2026-11-08-first.md 1 done "The first thing is true"
+mkdir -p "$T/docs/plans" "$T/docs/assets"; printf 'x' > "$T/docs/assets/logo.bin"
+run
+lacks "$idx" "## Plans"; lacks "$idx" "## Assets"; lacks "$idx" "## Other pages"
+
+it "reads tier and status from the frontmatter only, not from a later line of the record"
+tree body
+record 2026-11-08-first.md 1 done "The first thing is true"
+printf 'tier: 9\nstatus: bogus\n' >> "$T/docs/changes/2026-11-08-first.md"
+run
+has "$idx" "(changes/2026-11-08-first.md) | 1 | done |"; lacks "$idx" "bogus"
+
+it "a record with no frontmatter shows - for tier and status"
+tree bare
+page changes/2026-11-09-bare.md "A bare record"
+run
+has "$idx" "| 2026-11-09 | [A bare record](changes/2026-11-09-bare.md) | - | - |"
+
+it "the title is the first heading after the frontmatter, not a heading-like line inside it"
+tree fm
+mkdir -p "$T/docs/changes"
+printf -- '---\nid: x\n# not the title\ntier: 1\nstatus: open\n---\n\n# The real title\n\n# A second heading\n' > "$T/docs/changes/2026-11-10-fm.md"
+run
+has "$idx" "[The real title](changes/2026-11-10-fm.md) | 1 | open |"; lacks "$idx" "not the title"; lacks "$idx" "A second heading"
+
+it "a page with no heading is listed by its file name"
+tree untitled
+mkdir -p "$T/docs/plans"; printf 'no heading here\n' > "$T/docs/plans/2026-11-11-untitled.md"
+run
+has "$idx" "| 2026-11-11 | [2026-11-11-untitled.md](plans/2026-11-11-untitled.md) |"
+
+it "escapes | in a title, so the table keeps its columns"
+tree pipe
+page plans/2026-11-12-pipe.md "Either a | or b"
+run
+has "$idx" '| 2026-11-12 | [Either a \| or b](plans/2026-11-12-pipe.md) |'
+
+it "running it twice changes nothing"
+tree twice
+record 2026-11-08-first.md 1 done "The first thing is true"; page plans/2026-11-02-size.md "PR size"
+run; first="$idx"; run
+assert_eq "$first" "$idx"
+it "the index says it is generated and names the command"
+has "$idx" "# Docs index"; has "$idx" 'Generated by `bin/docs-index`'
+
+it "--check passes on a current index and writes nothing"
+run --check
+assert_eq 0 "$rc"; assert_eq "$first" "$idx"
+
+it "--check fails on a stale index, names the command, and leaves the file as it was"
+record 2026-11-17-later.md 2 approved "A later thing is true"
+run --check
+assert_eq 1 "$rc"; has "$out" "docs/README.md is out of date: run bin/docs-index and commit the result"
+assert_eq "$first" "$idx"
+
+it "--check fails on a missing index and does not create it"
+tree missing
+record 2026-11-08-first.md 1 done "The first thing is true"
+run --check
+assert_eq 1 "$rc"; has "$out" "docs/README.md is out of date"
+[ ! -e "$T/docs/README.md" ] && ok || bad "--check wrote docs/README.md"
+
+it "exits 2 where there is no docs/ directory, and says which directory it looked in"
+mkdir -p "$TMPROOT/nodocs"; T="$TMPROOT/nodocs"
+run
+assert_eq 2 "$rc"; has "$out" "docs-index: no docs/ directory in $T"
+it "exits 2 on an unknown flag, and on --root with no value"
+tree flags
+run --nope; assert_eq 2 "$rc"; has "$out" "usage: docs-index [--check] [--root DIR]"
+out="$(bash "$DI" --root 2>&1)"; assert_eq 2 "$?"; has "$out" "usage: docs-index"
+
+it "without --root it works on the repository it is run in"
+r="$TMPROOT/repo"; mkdir -p "$r/docs/plans" "$r/sub"; ( cd "$r" && git init -q -b main ) || exit 1
+printf '# In a repo\n' > "$r/docs/plans/2026-11-02-repo.md"
+out="$(cd "$r/sub" && bash "$DI" 2>&1)"; assert_eq 0 "$?"
+has "$(cat "$r/docs/README.md" 2>/dev/null)" "[In a repo](plans/2026-11-02-repo.md)"
+it "without --root and outside a repository it exits 2 and says so"
+out="$(cd "$TMPROOT" && GIT_CEILING_DIRECTORIES="$TMPROOT" bash "$DI" 2>&1)"; assert_eq 2 "$?"
+has "$out" "docs-index: not inside a git repository (or pass --root DIR)"
+
+it "CI runs this suite, and fails a pull request whose index is stale"
+wf="$(grep -v '^ *#' "$root/.github/workflows/test.yml" 2>/dev/null)"
+has "$wf" "run: bash bin/docs-index.test.sh"; has "$wf" "run: bash bin/docs-index --check"
+it "this repository's own index is current"
+out="$(bash "$DI" --root "$root" --check 2>&1)"; assert_eq 0 "$?"
+has "$(cat "$root/docs/README.md" 2>/dev/null)" "## Change records ("
+
+printf 'passed=%d failed=%d\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
