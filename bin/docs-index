@@ -5,8 +5,8 @@
 #
 # Writes docs/README.md, which GitHub shows under the file list of docs/. Change records
 # (docs/changes/) come first, in a table of date, title, tier and status. Then every other
-# folder under docs/ that holds markdown, under a heading made from its name, and last the
-# pages directly under docs/. Each list is newest first by file name. A README.md or
+# folder directly under docs/ that holds markdown, under a heading made from its name, and
+# last the pages directly under docs/. Folders inside those folders are not listed. Each list is newest first by file name. A README.md or
 # TEMPLATE.md is never listed.
 #
 # A page's date is the YYYY-MM-DD its file name starts with, or "-". Its title is the first
@@ -83,7 +83,7 @@ section() {  # section HEADING DIR LINK-PREFIX KIND: a heading and a table, or n
       [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*) date="${name:0:10}" ;;
       *) date="-" ;;
     esac
-    row "$dir/$name" "$name" "$prefix$name" "$kind" "$date"
+    row "$dir/$name" "$name" "$prefix$name" "$kind" "$date" || fail "could not read $dir/$name"
   done <<EOF
 $list
 EOF

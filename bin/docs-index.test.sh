@@ -34,6 +34,7 @@ has "$idx" "## Change records (2)"
 has "$idx" "| Date | Record | Tier | Status |"
 has "$idx" "| 2026-11-17 | [A later thing is true](changes/2026-11-17-later.md) | 2 | approved |"
 has "$idx" "| 2026-11-08 | [The first thing is true](changes/2026-11-08-first.md) | 1 | done |"
+lacks "$idx" "## Changes"
 newer="$(line_of "2026-11-17-later.md")"; older="$(line_of "2026-11-08-first.md")"
 [ -n "$newer" ] && [ -n "$older" ] && [ "$newer" -lt "$older" ] && ok || bad "newest is not first: lines [$newer] [$older]"
 it "says how many pages it wrote"
@@ -147,6 +148,24 @@ record 2026-11-08-first.md 1 done "The first thing is true"
 run --check
 assert_eq 1 "$rc"; has "$out" "docs/README.md is out of date"
 [ ! -e "$T/docs/README.md" ] && ok || bad "--check wrote docs/README.md"
+
+it "a page that cannot be read stops the run: exit 2, the page named, and no index written"
+tree unreadable
+record 2026-11-08-first.md 1 done "The first thing is true"; page plans/2026-11-02-unreadable.md "Cannot be read"
+fake="$TMPROOT/fake-awk"; mkdir -p "$fake"; real_awk="$(command -v awk)"
+printf '#!/usr/bin/env bash\nfor a in "$@"; do case "$a" in *unreadable.md) echo "awk: cannot open $a" >&2; exit 2 ;; esac; done\nexec "%s" "$@"\n' "$real_awk" > "$fake/awk"; chmod +x "$fake/awk"
+out="$(PATH="$fake:$PATH" bash "$DI" --root "$T" 2>&1)"; rc=$?
+assert_eq 2 "$rc"; has "$out" "docs-index: could not read $T/docs/plans/2026-11-02-unreadable.md"
+[ ! -e "$T/docs/README.md" ] && ok || bad "an index with a missing row was written"
+it "with --check a page that cannot be read is exit 2, not a stale index"
+out="$(PATH="$fake:$PATH" bash "$DI" --root "$T" --check 2>&1)"; assert_eq 2 "$?"; lacks "$out" "out of date"
+
+it "exits 2 and says so when the index cannot be written"
+tree unwritable
+record 2026-11-08-first.md 1 done "The first thing is true"
+fake="$TMPROOT/fake-cp"; mkdir -p "$fake"; printf '#!/usr/bin/env bash\necho "cp: cannot create" >&2; exit 1\n' > "$fake/cp"; chmod +x "$fake/cp"
+out="$(PATH="$fake:$PATH" bash "$DI" --root "$T" 2>&1)"; rc=$?
+assert_eq 2 "$rc"; has "$out" "docs-index: could not write $T/docs/README.md"; lacks "$out" "wrote docs/README.md"
 
 it "exits 2 where there is no docs/ directory, and says which directory it looked in"
 mkdir -p "$TMPROOT/nodocs"; T="$TMPROOT/nodocs"
