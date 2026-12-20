@@ -84,6 +84,13 @@ mkdir -p "$T/docs/plans" "$T/docs/assets"; printf 'x' > "$T/docs/assets/logo.bin
 run
 lacks "$idx" "## Plans"; lacks "$idx" "## Assets"; lacks "$idx" "## Other pages"
 
+it "a docs/ with loose pages and no folder lists the pages and no other heading"
+tree loose
+page notes.md "Some notes"
+run
+assert_eq 0 "$rc"; has "$idx" "## Other pages (1)"; has "$idx" "| - | [Some notes](notes.md) |"
+assert_eq 1 "$(printf '%s\n' "$idx" | grep -c '^## ')"
+
 it "reads tier and status from the frontmatter only, not from a later line of the record"
 tree body
 record 2026-11-08-first.md 1 done "The first thing is true"
