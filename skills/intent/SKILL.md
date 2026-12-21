@@ -1,6 +1,6 @@
 ---
 name: intent
-description: Capture a problem or idea as a version-controlled intent.md (AI-native SDLC Stage 1 Plan), in the originator's own words. Use when someone describes a problem, feature idea, ticket or anomaly and wants it recorded, or says "write an intent" or "capture this as intent".
+description: Capture a problem, opportunity or idea as a version-controlled intent.md (AI-native SDLC Stage 1 Plan), in the originator's own words. Use when someone describes a problem, an opportunity, a feature idea, ticket or anomaly and wants it recorded, or says "write an intent" or "capture this as intent".
 ---
 
 Produce the intent file (path per Conventions) in the current repo. Intent is a proto-spec: what is
@@ -61,7 +61,7 @@ size: null             # small, only when the owner declares one behaviour (see 
 ---
 # Intent: <title>
 
-## Problem
+## Problem or opportunity
 ## Proposed outcome
 ## Affected users and systems
 ## Constraints
@@ -84,17 +84,22 @@ Run this as an interview. Every message you send contains exactly one question a
 nothing else: no lists of prompts, no preamble about what comes next. Wait for the
 answer before asking the next question.
 
-1. Open with one short question: what's the problem or idea? Let the originator
-   answer in their own words.
+1. Open with one short question: what is wrong today, or what could be better? Let the
+   originator answer in their own words.
 2. Then ask one question at a time, in whatever order follows from what they said,
-   until each of these is specific: What can't they do today? Who has the problem,
-   and how do you know? What does "fixed" look like? Which users and systems are
+   until each of these is specific: What can't they do today, or what could they do
+   that they can't yet? Who has the problem or gets the gain, and how do you know?
+   What does "fixed" or "better" look like? Which users and systems are
    affected? What must not change? What is out of scope? Is there a deadline or
    tracker record? Skip any the answers have already covered. Follow up on vague
    answers before moving on.
    Always ask for evidence, even when the rest is covered: how do you know this is a
-   problem (an incident, a failed run, a complaint, a measurement)? If there is none,
-   record "no evidence given" in Problem rather than skipping it.
+   problem, or that the gain is there (an incident, a failed run, a complaint, a
+   measurement, a comparison, a request)? If there is none, record "no evidence given"
+   in Problem or opportunity rather than skipping it.
+   An opportunity is written as a gain and never as a tool: "releases could go out daily
+   instead of weekly", not "adopt X". For an opportunity, also ask what happens if nothing
+   is done, and record the answer in the same section.
    Last, when the Proposed outcome reads as one behaviour, ask whether this is a small
    change that should skip the spec stage (Size above). Record `size: small` only on a yes.
 3. Draft. Keep each section under 6 lines. Unknowns go in Open questions.
@@ -103,9 +108,9 @@ answer before asking the next question.
 
 ## Non-interactive (a monitor, scan or ticket trigger)
 
-Draft from the evidence given. Problem states the anomaly and its evidence, Proposed
-outcome states back-to-baseline, and every question you would have asked goes in Open
-questions. `author` is the triggering identity. Commit; a human triages it.
+Draft from the evidence given. Problem or opportunity states the anomaly and its
+evidence, Proposed outcome states back-to-baseline, and every question you would have
+asked goes in Open questions. `author` is the triggering identity. Commit; a human triages it.
 
 ## Commit
 
