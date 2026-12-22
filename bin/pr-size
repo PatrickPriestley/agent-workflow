@@ -63,7 +63,7 @@ excludes=(
   ':(exclude,attr:linguist-generated)' ':(exclude,attr:linguist-generated=true)'
   ':(exclude,glob)**/*.snap'
 )
-for d in fixtures captures vendor __snapshots__; do
+for d in fixtures captures vendor testdata __snapshots__; do
   excludes+=(":(exclude,glob)**/$d/**")
 done
 for f in Cargo.lock package-lock.json yarn.lock pnpm-lock.yaml poetry.lock uv.lock Gemfile.lock go.sum composer.lock; do
