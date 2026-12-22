@@ -4,8 +4,8 @@
 #   pr-size [BASE..HEAD] [--aim N] [--stop N] [--fail] [--github] [--json]
 #
 # Counts added lines from the merge base with main (or an explicit BASE..HEAD) to HEAD,
-# leaving out generated files: lockfiles, fixtures/, captures/, testdata/, __snapshots__/,
-# *.snap, files marked linguist-generated in .gitattributes, and any glob in
+# leaving out generated files: lockfiles, fixtures/, captures/, vendor/, testdata/,
+# __snapshots__/, *.snap, files marked linguist-generated in .gitattributes, and any glob in
 # `git config prsize.exclude` (multi-valued). A pure rename or a binary file counts nothing.
 #
 # Aim at 400 lines, split above 1,000 (git config prsize.aim and prsize.stop, or --aim and
@@ -61,9 +61,11 @@ fi
 # not linguist-generated=true (probed, git 2.43), so both are listed.
 excludes=(
   ':(exclude,attr:linguist-generated)' ':(exclude,attr:linguist-generated=true)'
-  ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/captures/**' ':(exclude,glob)**/testdata/**'
-  ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.snap'
+  ':(exclude,glob)**/*.snap'
 )
+for d in fixtures captures vendor __snapshots__; do
+  excludes+=(":(exclude,glob)**/$d/**")
+done
 for f in Cargo.lock package-lock.json yarn.lock pnpm-lock.yaml poetry.lock uv.lock Gemfile.lock go.sum composer.lock; do
   excludes+=(":(exclude,glob)**/$f")
 done
