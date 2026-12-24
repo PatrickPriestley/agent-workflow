@@ -559,8 +559,25 @@ it "--scoped with --repo or --evals is a usage error: the list alone says what i
 simp --scoped --repo https://github.com/Client/Private > /dev/null; a=$?; simp --evals --scoped > /dev/null; b=$?
 assert_eq "2 2 " "$a $b $(ls "$SAR2/sessions" 2>/dev/null)"
 
+echo "the transcripts plugin, installed alone (2026-12-24-transcripts-plugin R1)"
+# An install copies the plugin's own folder and nothing beside it, so the plugin is tried from such a copy.
+SRC="$here/../../transcripts"; PLUG="$TMPROOT/installed/transcripts/0.1.0"; mkdir -p "$TMPROOT/installed/transcripts"
+cp -R "$SRC" "$PLUG" 2>/dev/null
+it "the marketplace lists a plugin transcripts at plugins/transcripts, and its manifest carries that name"
+assert_eq "./plugins/transcripts" "$(json "$here/../../../.claude-plugin/marketplace.json" '[p["source"] for p in d["plugins"] if p["name"] == "transcripts"][0]')"
+assert_eq "transcripts" "$(json "$PLUG/.claude-plugin/plugin.json" 'd["name"]')"
+it "the copy holds the tool, its graders, its store and its probe as files of its own, with no link out of the folder"
+assert_eq "" "$(cd "$PLUG" 2>/dev/null && find . -type l 2>&1 | head -3)"
+for f in bin/transcripts grade/fields.py grade/briefs/review.md store/schema.sql store/stand-in.py probe/agent_sample.py hooks/hooks.json; do
+  [ -f "$PLUG/$f" ] && ok || bad "no $f in the copy"
+done
+it "the change-record plugin ships no capture hook: installed alone it archives nothing"
+assert_eq "" "$(ls "$here/../hooks" 2>/dev/null)"
+it "the old path of the tool runs the tool in the transcripts plugin (R8)"
+assert_eq "$(cd "$SRC/bin" 2>/dev/null && pwd -P)/transcripts" "$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$here/transcripts")"
+
 echo "user-level capture: the hook the plugin ships (R5)"
-HOOKS="$here/../hooks/hooks.json"
+HOOKS="$PLUG/hooks/hooks.json"
 it "Stop and SessionEnd, and no other event, each run one command with a limit of 10 seconds"
 assert_eq "SessionEnd Stop" "$(python3 -c 'import json,sys; print(" ".join(sorted(json.load(open(sys.argv[1]))["hooks"])))' "$HOOKS" 2>&1)"
 for ev in Stop SessionEnd; do
@@ -577,7 +594,7 @@ done
 # phook DIR ID: the plugin's hook command, run as Claude Code runs it for a stop of session ID in DIR
 phook() {
   printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s","hook_event_name":"Stop"}' "$2" "$(sess "$1" "$2")" "$1" \
-    | (cd "$1" && CLAUDE_PLUGIN_ROOT="$(cd "$here/.." && pwd)" XDG_CONFIG_HOME="$SC" AGENT_TRANSCRIPTS="$HAR" sh -c "$pcmd" 2>&1)
+    | (cd "$1" && CLAUDE_PLUGIN_ROOT="$PLUG" XDG_CONFIG_HOME="$SC" AGENT_TRANSCRIPTS="$HAR" sh -c "$pcmd" 2>&1)
 }
 HAR="$TMPROOT/hook-archive"; printf 'github.com/Owner/*\n' > "$LIST"
 it "run as Claude Code runs it, it archives a session in a repository on the list"
