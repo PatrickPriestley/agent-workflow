@@ -1548,7 +1548,7 @@ def cmd_messages(args):
     held, orphans = set(), {}  # the chunks the store holds, and the rows of each chunk it does not
     try:
         if request(url, key, "GET", "/rest/v1/messages?select=line&limit=1")[0] == 404:
-            say("the store has no table `messages` yet: run plugins/change-record/store/schema.sql in the project's SQL editor, "
+            say("the store has no table `messages` yet: run plugins/transcripts/store/schema.sql in the project's SQL editor, "
                 "then this again")
             return 1
         q = "/rest/v1/chunks?select=session_id,stream,chunk_id,sender,start_id&order=session_id,stream,chunk_id"
@@ -1662,6 +1662,18 @@ def record_reader(repo, commit, note):
     return read
 
 
+def record_check_tool():
+    """The change-record plugin's record-check: beside this plugin in a checkout, or beside it among installed plugins."""
+    import glob
+    here = os.path.dirname(os.path.realpath(__file__))
+    found = [os.path.join(here, "..", "..", "change-record", "bin", "record-check")]
+    found += sorted(glob.glob(os.path.join(here, "..", "..", "..", "change-record", "*", "bin", "record-check")), reverse=True)
+    for path in found:
+        if os.path.isfile(path):
+            return os.path.normpath(path)
+    raise LookupError("record-check is not here: it comes with the change-record plugin, which is not beside this one")
+
+
 def record_checker(repo, first, last, scratch):
     def check(path):
         if not last:
@@ -1673,7 +1685,7 @@ def record_checker(repo, first, last, scratch):
         with open(body, "w") as f:
             f.write(f"Change: {path}\n")
         try:
-            r = subprocess.run([os.path.join(os.path.dirname(os.path.realpath(__file__)), "record-check"),
+            r = subprocess.run([record_check_tool(),
                                 f"{base}..{last}", "--body", body, "--json"], cwd=repo, capture_output=True, text=True, timeout=60)
             res = json.loads(r.stdout.strip().splitlines()[-1])
         except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
@@ -2421,7 +2433,7 @@ def cmd_judge(args):
         a = args[i]
         if a == "--rubrics":
             say("judge --rubrics was taken out: both rubric judges were wrong on more than one labelled session in five "
-                "(plugins/change-record/grade/rubrics/README.md has the measurements)")
+                "(plugins/transcripts/grade/rubrics/README.md has the measurements)")
             return 2
         if a in ("--session", "--repo-dir", "--judge", "--limit", "--transcript", "--record") and i + 1 < len(args):
             v = args[i + 1]

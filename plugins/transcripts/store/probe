@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """probe: check, against the real store, that the hooks' key can insert and do nothing else.
 
-  AGENT_TRANSCRIPTS_URL=https://<project>.supabase.co plugins/change-record/store/probe
+  AGENT_TRANSCRIPTS_URL=https://<project>.supabase.co plugins/transcripts/store/probe
 
 It sends with the hooks' key: the 0600 file ${XDG_CONFIG_HOME:-~/.config}/agent-transcripts/insert-key
 when there is one, else no key at all (in a cloud environment whose proxy injects it). It

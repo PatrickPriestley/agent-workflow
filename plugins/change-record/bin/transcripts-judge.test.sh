@@ -1622,7 +1622,7 @@ print(" | ".join(out))
 PY
 )"
 it "the rule a proposal states for each of the seven steps is in the README's row for that step"
-assert_eq "7 steps, each rule in its row" "$(py - "$here/../README.md" <<'PY'
+assert_eq "7 steps, each rule in its row" "$(py - "$here/../../transcripts/README.md" <<'PY'
 import re, sys
 sys.path.insert(0, sys.argv[1].rsplit("/", 1)[0] + "/grade")
 import fields, propose

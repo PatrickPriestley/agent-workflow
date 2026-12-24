@@ -1,0 +1,11 @@
+{
+  "name": "transcripts",
+  "version": "0.1.0",
+  "description": "Keep each agent session's transcript, grade what the agent did against the steps its skill asks for, and turn repeated failures into proposed skill edits that an eval case must confirm.",
+  "author": {
+    "name": "Patrick Priestley"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/PatrickPriestley/agent-workflow/tree/main/plugins/transcripts",
+  "repository": "https://github.com/PatrickPriestley/agent-workflow"
+}

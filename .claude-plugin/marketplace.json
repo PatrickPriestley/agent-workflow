@@ -16,6 +16,11 @@
       "name": "change-record",
       "source": "./plugins/change-record",
       "description": "One change record per change, a tier by risk instead of file count, and CI checks for evidence: red-check (changed tests fail on the base) and record-check (the record exists and tier 2 is approved before code)."
+    },
+    {
+      "name": "transcripts",
+      "source": "./plugins/transcripts",
+      "description": "Session transcripts kept, graded and judged, and repeated failures turned into skill edits that an eval case must confirm: capture hook, local archive, redaction, an optional Supabase store, grade, judge, report, propose and compare."
     }
   ]
 }

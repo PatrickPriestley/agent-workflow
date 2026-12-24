@@ -1,0 +1,1 @@
+../../transcripts/store/schema.sql
