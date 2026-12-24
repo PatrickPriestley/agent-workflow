@@ -154,6 +154,11 @@ where they are until task 5, which the owner runs on a machine with `gh aw`.
   skill file the session's index entry names, then `AGENT_TRANSCRIPTS_PACKS`, then the packs
   in `--repo-dir`. Rejected: a path from the `transcripts` plugin to its neighbours, which
   an installed copy does not have.
+- Changed while building task 2 (2026-12-24): a pack is not taken from the skill file's
+  folder or from `--repo-dir`. A pack is code, and the grader runs with the read key, so a
+  repository on the scope list could run code on the owner's machine by shipping a
+  `pack.py`. Packs come from the plugins beside this one and from `AGENT_TRANSCRIPTS_PACKS`
+  only. Rejected: a pack of data with no code, which cannot express a grader.
 - A pack is Python: a module that gives the steps, a grader for each, the questions and the
   eval table. Rejected: a declarative pack of patterns, since the `change` graders are 807
   lines that read shell commands as the shell does and no pattern file can hold that.
@@ -207,7 +212,8 @@ is not logged in, so `record-review` could not start. The approver is its first 
 
 ## Outcome
 
-Task 1 (move), 2026-12-24. Tasks 2 to 5 not started.
+Task 1 (move) and the `grade` half of task 2, 2026-12-24. The rest of task 2 and tasks 3
+to 5 not started.
 
 - The suites after the move, at their old paths: `transcripts` `passed=381 failed=0`,
   `transcripts-store` `passed=440 failed=0`, `transcripts-grade` `228 passed, 0 failed`,
@@ -231,3 +237,16 @@ Task 1 (move), 2026-12-24. Tasks 2 to 5 not started.
 - Not run: `claude plugin eval`, `judge`, `propose` and `compare` against a real model (the
   session was not signed in); `bin/agent-allowlists.test.sh` fails 6 cases on `6e52e76`
   already (`bin/docs-index.test.sh` is not in the lock workflows) and fails the same 6 here.
+
+Task 2, first half (`grade` loads packs):
+
+- `transcripts-grade.test.sh`: `251 passed, 0 failed` (228 before, 23 new). 14 of the new
+  cases failed before the code; the rest are guards, each broken in turn below.
+- R4: dispatch-1's seven rows through `plugins/change-record/pack` equal its rows from the
+  built-in graders, but for `graded_at` (the suite's `samerows` case).
+- Mutation check of `grade/packs.py`: a pack taken from the session's repository (2 cases
+  fail), an undeclared step let through (2), `<plugin>:<skill>` not matched (7), the
+  installed layout not searched (1).
+- Not done in this half: `judge`, `sheet`, `accuracy`, `report`, `propose` and `compare`
+  still read the change steps from `fields.STEPS`, and the graders' code is still in
+  `grade/fields.py`; the pack reaches it through `ctx.fields`.
