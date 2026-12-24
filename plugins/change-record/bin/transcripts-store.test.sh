@@ -798,9 +798,9 @@ assert_eq "1 1 1 1 2 3" "$(posts | cut -d' ' -f1 | sort | tr '\n' ' ' | sed 's/ 
 it "where the store has no such table yet it says to run schema.sql, sends nothing, and exits 1"
 filled m10 --without messages
 : > "$LOG"; SKIP=0; out="$(messages)"; rc=$?
-assert_eq 1 "$rc"; has "$out" "run plugins/change-record/store/schema.sql"; assert_eq "GET" "$(methods)"; assert_eq "1" "$(wc -l < "$LOG" | tr -d ' ')"
+assert_eq 1 "$rc"; has "$out" "run plugins/transcripts/store/schema.sql"; assert_eq "GET" "$(methods)"; assert_eq "1" "$(wc -l < "$LOG" | tr -d ' ')"
 out="$(messages --check)"; rc=$?
-assert_eq 1 "$rc"; has "$out" "run plugins/change-record/store/schema.sql"
+assert_eq 1 "$rc"; has "$out" "run plugins/transcripts/store/schema.sql"
 it "with no store named, or one that cannot be reached, it says so: exit 2 and exit 1"
 out="$(cd "$REPO" && "$T" messages 2>&1)"; rc=$?
 assert_eq 2 "$rc"; has "$out" "AGENT_TRANSCRIPTS_URL"

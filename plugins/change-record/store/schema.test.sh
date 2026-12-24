@@ -261,7 +261,7 @@ got = json.load(open(sys.argv[2]))
 print(len(got), "rows in the fixture" + chr(39) + "s order" if got == want else "rows that differ")' "$here/fixtures/shape-1.rows.jsonl" "$PG/view.json" 2>&1)"
 it "R8: the README's query for one session, run as it is printed with a session's id put in, gives that session's rows in order"
 # readme_query N: the Nth SQL block of the README's part on reading the store's text
-readme_query() { python3 - "$here/../README.md" "$1" <<'PY'
+readme_query() { python3 - "$here/../../transcripts/README.md" "$1" <<'PY'
 import re, sys
 text = open(sys.argv[1]).read()
 part = text[text.index("**The store's text, for reading**"):]

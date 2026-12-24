@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""probe: check, against the real store, that the hooks' key can insert and do nothing else.
+
+  AGENT_TRANSCRIPTS_URL=https://<project>.supabase.co plugins/transcripts/store/probe
+
+It sends with the hooks' key: the 0600 file ${XDG_CONFIG_HOME:-~/.config}/agent-transcripts/insert-key
+when there is one, else no key at all (in a cloud environment whose proxy injects it). It
+inserts one probe chunk and one probe index row under a new session id `probe-<random>`, then
+checks that:
+
+  1. the insert is accepted;
+  2. the same key sent again, even with other bytes, is refused as a duplicate (409, code
+     23505) and changes nothing: `push` counts that answer as already stored;
+  3. `Prefer: resolution=ignore-duplicates` is refused (it is ON CONFLICT DO NOTHING, which
+     needs SELECT), which is why `push` does not use it;
+  4. select, select through an insert's `return=representation`, update and delete are all
+     refused, and so is any access to `scores`.
+
+  5. for `messages` (record docs/changes/2026-11-15-readable-store.md, R3): two rows in one
+     request are stored; the same request again, and a request of one new row and one stored
+     row, are refused as duplicates; select, update and delete are refused, and so is select
+     of the view `transcript`; one row in a request of at least 3,100,000 bytes is stored; a
+     text holding U+0000, and one holding a lone surrogate, are refused.
+
+With a read key in ${XDG_CONFIG_HOME:-~/.config}/agent-transcripts/read-key (the owner's
+machine only) it also reads the probe chunk back and checks it still holds the first bytes,
+and reads that the new row of the refused request of rows is not there: a request of several
+rows must store all of them or none, and only reading shows it. Without the read key that
+check is not made, the probe says so, and its exit status is 1.
+The probe rows stay in the store (this key cannot delete them); their session ids start with
+`probe-`. Exit 0 when every check passes, 1 otherwise.
+"""
+import json
+import os
+import secrets
+import stat
+import sys
+import urllib.error
+import urllib.request
+
+CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "agent-transcripts")
+
+
+def key(name):
+    p = os.path.join(CONF, name)
+    try:
+        st = os.stat(p)
+    except FileNotFoundError:
+        return None
+    if st.st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+        sys.exit(f"probe: {p} is readable by others; chmod 600 it")
+    return open(p).read().strip() or None
+
+
+def call(method, path, body=None, prefer=None, k=None):
+    req = urllib.request.Request(os.environ["AGENT_TRANSCRIPTS_URL"].rstrip("/") + path, method=method,
+                                 data=None if body is None else json.dumps(body).encode())
+    req.add_header("Content-Type", "application/json")
+    if k:
+        req.add_header("apikey", k)
+    if prefer:
+        req.add_header("Prefer", prefer)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")
+
+
+def main():
+    if not os.environ.get("AGENT_TRANSCRIPTS_URL"):
+        sys.exit("probe: set AGENT_TRANSCRIPTS_URL to the project's URL")
+    ins, read = key("insert-key"), key("read-key")
+    sid = "probe-" + secrets.token_hex(8)
+    chunk = {"session_id": sid, "stream": "main", "chunk_id": secrets.token_hex(32), "start_id": "0" * 64,
+             "sender": "probe", "generation": 1, "number": 1, "lines": 1, "bytes": 5, "redaction": 1,
+             "data": "first"}
+    row = {"session_id": sid, "row_id": secrets.token_hex(32), "sender": "probe", "version": 1,
+           "entry": {"probe": True}}
+    other = dict(chunk, data="other")
+    q = f"?session_id=eq.{sid}"
+    checks = [
+        ("insert a chunk", lambda s: s == 201, call("POST", "/rest/v1/chunks", chunk, "return=minimal", ins)),
+        ("insert an index row", lambda s: s == 201, call("POST", "/rest/v1/sessions", row, "return=minimal", ins)),
+        ("a duplicate chunk, other bytes: refused as a duplicate", lambda s: s == 409,
+         call("POST", "/rest/v1/chunks", other, "return=minimal", ins)),
+        ("a duplicate index row: refused as a duplicate", lambda s: s == 409,
+         call("POST", "/rest/v1/sessions", row, "return=minimal", ins)),
+        ("ignore-duplicates: refused, since ON CONFLICT needs SELECT", lambda s: s in (401, 403),
+         call("POST", "/rest/v1/chunks", other, "resolution=ignore-duplicates,return=minimal", ins)),
+        ("select chunks: refused", lambda s: s in (401, 403), call("GET", "/rest/v1/chunks" + q + "&select=data", k=ins)),
+        ("select sessions: refused", lambda s: s in (401, 403), call("GET", "/rest/v1/sessions" + q + "&select=entry", k=ins)),
+        ("insert with return=representation: refused", lambda s: s in (401, 403),
+         call("POST", "/rest/v1/chunks", dict(chunk, chunk_id=secrets.token_hex(32)), "return=representation", ins)),
+        ("update a chunk: refused", lambda s: s in (401, 403),
+         call("PATCH", "/rest/v1/chunks" + q, {"data": "changed"}, "return=minimal", ins)),
+        ("delete a chunk: refused", lambda s: s in (401, 403), call("DELETE", "/rest/v1/chunks" + q, k=ins)),
+        ("update an index row: refused", lambda s: s in (401, 403),
+         call("PATCH", "/rest/v1/sessions" + q, {"version": 9}, "return=minimal", ins)),
+        ("delete an index row: refused", lambda s: s in (401, 403), call("DELETE", "/rest/v1/sessions" + q, k=ins)),
+        ("insert a score: refused", lambda s: s in (401, 403),
+         call("POST", "/rest/v1/scores", {"session_id": sid, "step": "x", "skill": "x", "grader": "probe",
+                                          "verdict": "pass"}, "return=minimal", ins)),
+        ("select scores: refused", lambda s: s in (401, 403), call("GET", "/rest/v1/scores?select=*", k=ins)),
+    ]
+    def message(line, text):
+        return {"session_id": sid, "stream": "main", "chunk_id": chunk["chunk_id"], "shape": 1, "line": line, "block": 0,
+                "who": "user", "kind": "text", "text": text}
+    big = message(4, '"' * 1_550_000)  # each is two bytes of the body
+    refused = lambda s: s in (401, 403)  # noqa: E731
+    checks += [
+        ("two rows in one request: stored", lambda s: s == 201,
+         call("POST", "/rest/v1/messages", [message(1, "one"), message(2, "two")], "return=minimal", ins)),
+        ("the same request again: refused as a duplicate", lambda s: s == 409,
+         call("POST", "/rest/v1/messages", [message(1, "one"), message(2, "two")], "return=minimal", ins)),
+        ("one new row and one stored row: refused as a duplicate", lambda s: s == 409,
+         call("POST", "/rest/v1/messages", [message(3, "three"), message(1, "one")], "return=minimal", ins)),
+        ("select messages: refused", refused, call("GET", "/rest/v1/messages" + q + "&select=text", k=ins)),
+        ("update a message: refused", refused, call("PATCH", "/rest/v1/messages" + q, {"text": "changed"}, "return=minimal", ins)),
+        ("delete a message: refused", refused, call("DELETE", "/rest/v1/messages" + q, k=ins)),
+        ("select the transcript view: refused", refused, call("GET", "/rest/v1/transcript" + q + "&select=text", k=ins)),
+        ("one row in a request of at least 3,100,000 bytes: stored", lambda s: s == 201,
+         call("POST", "/rest/v1/messages", big, "return=minimal", ins)),
+        ("a text holding U+0000: refused", lambda s: 400 <= s < 500,
+         call("POST", "/rest/v1/messages", message(5, "a\x00b"), "return=minimal", ins)),
+        ("a text holding a lone surrogate: refused", lambda s: 400 <= s < 500,
+         call("POST", "/rest/v1/messages", message(6, "a\ud800b"), "return=minimal", ins)),
+    ]
+    expect = {}
+    if read:
+        checks.append(("read key: the probe chunk still holds its first bytes",
+                       lambda s: s == 200, call("GET", "/rest/v1/chunks" + q + "&select=data", k=read)))
+        checks.append(("read key: the new row of the refused request is not there",
+                       lambda s: s == 200, call("GET", "/rest/v1/messages" + q + "&line=eq.3&select=line", k=read)))
+        expect = {checks[-2][0]: [{"data": "first"}], checks[-1][0]: []}
+    failed = 0
+    for name, good, (status, body) in checks:
+        if name in expect and status == 200 and json.loads(body) != expect[name]:
+            status = f"200 but {body}"
+            good = lambda s: False  # noqa: E731
+        verdict = "ok  " if good(status) else "FAIL"
+        failed += verdict == "FAIL"
+        print(f"{verdict} {name}: HTTP {status} {body[:160].strip()}")
+    if not read:
+        print("note: no read key here, so the probe chunk was not read back")
+        print("the check that a request of several rows stores all or none was not made: no read key here")
+    print(f"probe session {sid}: {len(checks) - failed} passed, {failed} failed")
+    return 1 if failed or not read else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

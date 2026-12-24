@@ -139,10 +139,10 @@ may run locally or in CI. The design is in
 
 ### Transcripts, judgement and self-improvement
 
-The change-record plugin also measures whether agents actually follow the skill, and turns
-the failures a person confirms into tested edits to the skill. One command,
-`plugins/change-record/bin/transcripts`, does each step; the plugin's README has every
-option, field and rule ("Transcripts" there). The loop:
+The `transcripts` plugin (`plugins/transcripts`, its own plugin since 2026-12-24) measures
+whether agents actually follow the change skill, and turns the failures a person confirms
+into tested edits to the skill. One command, `plugins/transcripts/bin/transcripts`, does each
+step; that plugin's README has every option, field and rule. The loop:
 
     capture ──> store ──> grade and judge ──> a person labels ──> accuracy and report
                                                      │

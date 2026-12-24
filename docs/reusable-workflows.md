@@ -37,7 +37,7 @@ Pass the store's secrets by name rather than `secrets: inherit`, so each workflo
 it uses:
 
 - `AGENT_TRANSCRIPTS_URL` and `AGENT_TRANSCRIPTS_INSERT_KEY`: the store and its publishable,
-  insert-only key (plugins/change-record/store). Every repository may share one store: the report
+  insert-only key (plugins/transcripts/store). Every repository may share one store: the report
   functions take a repository, and each row carries its own.
 - `PROBE_KEY`: opens the planter's sealed answer keys (probe scoring only).
 - `PROBE_TOKEN`: a fine-grained token that can label pull requests, so the label starts CI fix

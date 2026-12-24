@@ -214,6 +214,21 @@ it "tier is declared and the record passes record-check at the last commit"
 assert_eq "pass pass pass pass" "$(v $D1 tier-declared) $(v $D2 tier-declared) $(v $D1 record-check) $(v $D2 record-check)"
 it "outcome-filled does not apply to a record that is not done"
 assert_eq "not_applicable not_applicable" "$(v $D1 outcome-filled) $(v $D2 outcome-filled)"
+
+echo "grading from an installed copy (2026-12-24-transcripts-plugin, task 1)"
+# Installed plugins sit side by side as <cache>/<marketplace>/<plugin>/<version>, each its own folder and no more.
+PSRC="$here/../../transcripts"; CACHE="$TMPROOT/cache/mk"; mkdir -p "$CACHE/transcripts" "$CACHE/change-record/0.1.0/bin" "$TMPROOT/alone/transcripts"
+cp -R "$PSRC" "$CACHE/transcripts/0.1.0" 2>/dev/null; cp -R "$PSRC" "$TMPROOT/alone/transcripts/0.1.0" 2>/dev/null; cp "$here/record-check" "$CACHE/change-record/0.1.0/bin/"
+# igrade TOOL-ROOT NAME: grade dispatch-1 with the tool under TOOL-ROOT, into a copy NAME of the archive
+igrade() { rm -rf "$TMPROOT/$2"; cp -R "$AR" "$TMPROOT/$2"; rm -rf "$TMPROOT/$2/scores"
+  (cd "$TMPROOT" && AGENT_TRANSCRIPTS="$TMPROOT/$2" "$1/bin/transcripts" grade --repo-dir "$REPO" --session "$D1" > /dev/null 2>&1)
+  python3 -c 'import json,sys; r=[x for x in json.load(open(sys.argv[1])) if x["step"]=="record-check"][0]; print(r["verdict"], r["evidence"].get("error") or "")' "$TMPROOT/$2/scores/$D1.json" 2>&1; }
+it "with change-record installed beside it, the record-check step runs that plugin's record-check"
+assert_eq "pass " "$(igrade "$CACHE/transcripts/0.1.0" ar-beside)"
+it "installed alone, the record-check step says what is missing and the other steps are still graded"
+iout="$(igrade "$TMPROOT/alone/transcripts/0.1.0" ar-alone)"
+has "$iout" "record-check is not here: it comes with the change-record plugin"; lacks "$iout" "pass"
+assert_eq "fail pass" "$(AR="$TMPROOT/ar-alone"; v $D1 red-first) $(AR="$TMPROOT/ar-alone"; v $D1 change-line)"
 it "each row carries the session, step, skill, its blob, the grader, a verdict and a time"
 row="$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(len(r), sorted(r[0]))' "$AR/scores/$D2.json")"
 assert_eq "7 ['evidence', 'graded_at', 'grader', 'session_id', 'skill', 'skill_blob', 'step', 'verdict']" "$row"

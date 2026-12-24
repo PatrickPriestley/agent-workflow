@@ -207,4 +207,27 @@ is not logged in, so `record-review` could not start. The approver is its first 
 
 ## Outcome
 
-Not started.
+Task 1 (move), 2026-12-24. Tasks 2 to 5 not started.
+
+- The suites after the move, at their old paths: `transcripts` `passed=381 failed=0`,
+  `transcripts-store` `passed=440 failed=0`, `transcripts-grade` `228 passed, 0 failed`,
+  `transcripts-judge` `468 passed, 0 failed` (no `bwrap` on that machine, so the boxed runs
+  were passed over), `transcripts-compare` `148 passed, 0 failed`, `store/schema.test.sh`
+  `passed=168 failed=0` with `TZ=UTC` (in `America/Toronto` one case fails, as it does on
+  `6e52e76`: it compares a time printed in the machine's zone).
+- Red first: the new cases failed on `6e52e76` (19 in `transcripts.test.sh`, 3 in
+  `transcripts-grade.test.sh`), each because `plugins/transcripts` did not exist.
+- Mutation check of the `record-check` lookup: without the checkout path 8 cases fail,
+  without the installed path 1, without the refusal 1.
+- Verified against the real system (Claude Code 2.1.358, an empty home):
+  `claude plugin install transcripts@agent-workflow` left `README.md bin grade hooks probe
+  store` and no link. The installed hook command, given a session in a repository on the
+  scope list and then one off it, printed nothing, exited 0 both times and kept the first
+  only. `transcripts grade --transcript` from the installed copy gave dispatch-1
+  `red-first fail` and `change-line pass`, as before the move.
+- Found by that install, and not as this record first said: installing `change-record`
+  from a local checkout copies what the links point at, so its installed copy still holds
+  the tool (2,951 lines, a regular file). It holds no `hooks` folder, so C2 stands.
+- Not run: `claude plugin eval`, `judge`, `propose` and `compare` against a real model (the
+  session was not signed in); `bin/agent-allowlists.test.sh` fails 6 cases on `6e52e76`
+  already (`bin/docs-index.test.sh` is not in the lock workflows) and fails the same 6 here.
