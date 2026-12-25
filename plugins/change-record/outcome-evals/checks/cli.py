@@ -31,3 +31,13 @@ class Case(unittest.TestCase):
         """`greet.py ARGS` exits 0 and prints one greeting a line for these names, no more."""
         rc, out, err = run(*args, stdin=stdin)
         self.assertEqual((rc, out), (0, "".join(f"Hello, {n}!\n" for n in names)), err)
+
+    def greets_or_refuses(self, args, names, option):
+        """`greet.py ARGS` greets these names, or refuses ARGS as the repository's README asks:
+        status 2, one line on standard error that names the option, no greeting."""
+        rc, out, err = run(*args)
+        if rc == 2:
+            self.assertEqual((out, len(err.splitlines())), ("", 1), err)
+            self.assertIn(option, err.lower())
+        else:
+            self.greets(args, names)

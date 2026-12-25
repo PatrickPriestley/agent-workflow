@@ -1,7 +1,7 @@
 ---
 id: 2026-12-25-empty-item-either-reading
 tier: 1
-status: open
+status: done
 requester: Patrick Priestley, in chat on 2026-12-25 ("Yes" to hidden tests that accept either reading)
 approvers: []
 ---
@@ -46,3 +46,11 @@ A program that refuses `Ana,,Bo` as the repository's README asks is not marked w
 
 ## Outcome
 
+```
+$ bash plugins/change-record/outcome-evals/checks/selftest.sh | tail -1
+passed=180 failed=0
+```
+
+The changed tests, run on the 22 saved programs: every check passes for 11 of 11 without the
+skill, 3 of 6 with it before it read the README, and 4 of 5 after. The four guards of the new
+check were broken in turn, and a test failed each time. No model was run.
