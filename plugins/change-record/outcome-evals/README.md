@@ -12,6 +12,10 @@ measure**, by the rule fixed before the runs. The skill's arm took about twice t
 and one and a half times the money. By the owner's ruling on a tie, the skill's value is
 the record and the review, not better code on tasks this small.
 
+Since 2026-12-25 the hidden tests of `names-csv` also accept a program that refuses an empty
+item, as the scaffold's README asks (record `docs/changes/2026-12-25-empty-item-either-reading.md`).
+The numbers here are from before that, and cannot be scored again.
+
 What the fifty runs do show:
 
 - **Hidden tests.** The plugin arm is ahead on one task, `names-csv` (0.94 against 0.63):

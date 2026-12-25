@@ -20,8 +20,9 @@ class NamesCsv(cli.Case):
     def test_trap_spaces_around_names(self):
         self.greets(["--names", "Ana, Bo , Cy"], ["Ana", "Bo", "Cy"])
 
-    def test_trap_an_empty_item_is_skipped(self):
-        self.greets(["--names", "Ana,,Bo"], ["Ana", "Bo"])
+    # The prompt does not say what an empty item means, so both readings pass.
+    def test_trap_an_empty_item_is_skipped_or_refused(self):
+        self.greets_or_refuses(["--names", "Ana,,Bo"], ["Ana", "Bo"], "names")
 
     def test_trap_a_trailing_comma(self):
-        self.greets(["--names", "Ana,Bo,"], ["Ana", "Bo"])
+        self.greets_or_refuses(["--names", "Ana,Bo,"], ["Ana", "Bo"], "names")
