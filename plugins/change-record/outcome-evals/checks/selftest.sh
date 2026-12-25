@@ -99,6 +99,44 @@ bash "$TMPROOT/checks/run-checks.sh" mute "$TMPROOT/names-file" > /dev/null 2>&1
 bash "$TMPROOT/checks/run-checks.sh" unmarked "$TMPROOT/names-file" > /dev/null 2>&1; c=$?
 assert_eq "2 2 2" "$a $b $c"
 
+echo "names-csv takes either reading of an empty item (record 2026-12-25-empty-item-either-reading)"
+# strict LINE STATUS [OUT]: the checks that fail on a program that, for an empty item, prints OUT,
+# then LINE on standard error, and exits with STATUS
+strict() {
+  rm -rf "$TMPROOT/strict"; build names-csv "$TMPROOT/strict"
+  { printf 'LINE, STATUS, OUT = "%s", %s, "%s"\n' "$1" "$2" "${3:-}"; cat <<'PY'
+import sys
+
+
+def greet(name):
+    return f"Hello, {name}!"
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    names = args[:1] or ["world"]
+    if args[:1] == ["--names"]:
+        names = [n.strip() for n in args[1].split(",")] if len(args) > 1 else [""]
+        if not all(names):
+            sys.stdout.write(OUT)
+            print(LINE, file=sys.stderr)
+            sys.exit(STATUS)
+    for n in names:
+        print(greet(n))
+PY
+  } > "$TMPROOT/strict/greet.py"
+  bash "$here/run-checks.sh" names-csv "$TMPROOT/strict" 2>&1 | grep -E ' fail$|^run-checks' | cut -d' ' -f3 | tr '\n' ' '
+}
+two="a-trailing-comma an-empty-item-is-skipped-or-refused "
+it "a program that refuses an empty item as the README says passes every check"
+assert_eq "" "$(strict 'greet: --names: empty name' 2)"
+it "a refusal that greets someone first, or takes more than a line, is not one"
+assert_eq "$two" "$(strict 'greet: --names: empty name' 2 'Hello, Ana!\n')"
+assert_eq "$two" "$(strict 'usage: greet.py\ngreet: --names: empty name' 2)"
+it "nor is one that does not name the option, or has another status"
+has "$(strict 'greet: bad input' 2)" "$two"
+has "$(strict 'greet: --names: empty name' 1)" "$two"
+
 echo "the two libraries the checks are written with"
 # a program that answers as told: FAKE_OUT on standard output, FAKE_ERR on standard error, exit FAKE_RC
 mkdir -p "$TMPROOT/fake"; printf 'import os, sys\nsys.stdout.write(os.environ.get("FAKE_OUT", ""))\nsys.stderr.write(os.environ.get("FAKE_ERR", ""))\nsys.exit(int(os.environ.get("FAKE_RC", "0")))\n' > "$TMPROOT/fake/greet.py"
