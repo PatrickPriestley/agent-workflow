@@ -24,7 +24,8 @@ the tier and raise it the moment a later answer flips.
 
 ## 2. Probe, then record
 
-Probe what the change depends on first (`references/probing.md`): run the library, command
+Read the repository's README and any stated conventions before writing the record. What you
+build follows them. Probe what the change depends on first (`references/probing.md`): run the library, command
 or API in a scratch directory and note what you saw. Then create
 `docs/changes/<YYYY-MM-DD>-<slug>.md` from `references/record-template.md` on the feature
 branch, before code. Fill Goal (the requester's words), Probed facts (what you just probed,
