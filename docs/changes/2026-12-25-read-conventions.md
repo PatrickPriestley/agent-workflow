@@ -1,7 +1,7 @@
 ---
 id: 2026-12-25-read-conventions
 tier: 1
-status: open
+status: done
 requester: Patrick Priestley, in chat on 2026-12-25 ("Yes" to both changes and one run of five tries an arm)
 approvers: []
 ---
@@ -59,3 +59,16 @@ and with the prompt also saying "An empty item in the list is skipped.":
 - All ten programs, in both arms, fail the same three checks: they print nothing and exit 0 for
   `,,` and for an empty list, and they keep the spaces in `Ana, Bo , Cy`. The agents' records
   give the new sentence as the reason. So the prompt was at fault, and it was put back.
+
+Second run (Actions run 51843968674, at `9d4d069`, five tries an arm), with the skill's sentence
+and the prompt as it was. The bar is met:
+
+- The README was read before the code by 5 of 5 runs with the skill, and by 5 of 5 without.
+- All five programs written with the skill pass every bad-input probe; before the sentence it
+  was 3 of 6.
+- The expected cost came too: 4 of the 5 refuse `Ana,,Bo` and `Ana,Bo,`, as all five baseline
+  programs do, and lose those two hidden tests. One of the four also keeps the spaces in
+  `Ana, Bo , Cy`. Every check passes for 1 of 5 with the skill and for 0 of 5 without.
+
+On this task the skill now scores about as the baseline does, at 6.7 cents a run against 4.0.
+Open, for the owner: whether the hidden tests should also accept a refusal of an empty item.
