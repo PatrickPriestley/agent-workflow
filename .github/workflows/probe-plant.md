@@ -89,6 +89,7 @@ tools:
     - "bash bin/agent-sessions-workflow.test.sh"
     - "bash bin/ci-workflow.test.sh"
     - "bash bin/commit-gate.test.sh"
+    - "bash bin/docs-index.test.sh"
     - "bash bin/mutate.test.sh"
     - "bash bin/ocr-workflow.test.sh"
     - "bash bin/pr-size.test.sh"
