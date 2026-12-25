@@ -91,6 +91,7 @@ tools:
     - "bash /tmp/gh-aw/agent/ci/head/bin/agent-sessions-workflow.test.sh"
     - "bash /tmp/gh-aw/agent/ci/head/bin/ci-workflow.test.sh"
     - "bash /tmp/gh-aw/agent/ci/head/bin/commit-gate.test.sh"
+    - "bash /tmp/gh-aw/agent/ci/head/bin/docs-index.test.sh"
     - "bash /tmp/gh-aw/agent/ci/head/bin/mutate.test.sh"
     - "bash /tmp/gh-aw/agent/ci/head/bin/ocr-workflow.test.sh"
     - "bash /tmp/gh-aw/agent/ci/head/bin/pr-size.test.sh"
