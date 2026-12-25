@@ -118,6 +118,16 @@ To run it again (it spends money on agent runs; `--max-cost` stops it):
     plugins/change-record/outcome-evals/run.sh --runs 5 --max-cost 15 --out results/<date>-matrix.jsonl
     python3 plugins/change-record/outcome-evals/report.py results/<date>-matrix.jsonl
 
+A trial runs the same tasks in [Harbor](https://docs.harborframework.com/), in Docker on GitHub
+Actions (`harbor/`, workflow `harbor evals`, record `docs/changes/2026-12-25-harbor-trial.md`).
+A pull request runs only the controls, with no model. Start the workflow by hand to compare
+Claude Code with and without the skill; that spends money. It covers the hidden tests and
+probes, not the other measures above, and it loads the skill without the plugin's hooks. With
+Harbor 0.31.0 and Docker, the controls run locally:
+
+    d="$(mktemp -d)"; bash plugins/change-record/outcome-evals/harbor/build.sh "$d/build"
+    bash plugins/change-record/outcome-evals/harbor/controls.sh "$d/build" "$d/jobs"
+
 Tests, with no model and nothing installed:
 
     bash plugins/change-record/outcome-evals/checks/selftest.sh

@@ -408,6 +408,68 @@ assert_eq 0 "$(cat "$here"/results/*.jsonl | grep -cE '/tmp/|/home/|/Users/|sess
 it "everything else a run leaves under results/ is ignored"
 gi="$(cat "$here/.gitignore")"; has "$gi" 'results/*'; has "$gi" '!results/*.jsonl'
 
+echo "the tasks as Harbor tasks (record 2026-12-25-harbor-trial)"
+H="$here/harbor"; HT="$TMPROOT/harbor"
+bash "$H/build.sh" "$HT" > /dev/null 2>&1
+it "every outcome task is built, with its prompt, checks and reference patch unchanged"
+same=0
+for t in names-file names-csv format-json repeat defect-whitespace; do
+  cmp -s "$here/tasks/$t/prompt.md" "$HT/tasks/$t/instruction.md" && cmp -s "$here/checks/$t/acceptance.py" "$HT/tasks/$t/tests/checks/$t/acceptance.py" \
+    && cmp -s "$here/checks/$t/probes.sh" "$HT/tasks/$t/tests/checks/$t/probes.sh" && cmp -s "$here/checks/$t/reference.patch" "$HT/tasks/$t/solution/fix.patch" && same=$((same+1))
+done
+assert_eq 5 "$same"
+it "the naive set differs from it only in the patch it applies"
+assert_eq "5 5" "$(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | wc -l | tr -d ' ') $(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | grep -c 'fix.patch')"
+it "what the agent's image is built from holds the scaffold and none of the checks"
+assert_eq "5 0" "$(find "$HT"/tasks/*/environment -name greet.py 2>/dev/null | wc -l | tr -d ' ') $(find "$HT"/tasks/*/environment 2>/dev/null | grep -cE 'acceptance|probes|patch|score')"
+it "the checks run in a container of their own"
+assert_eq 5 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^environment_mode = "separate"')"
+it "the skill's copy names no plugin folder, holds the files it refers to, and none of its evals"
+assert_eq "0 0" "$(grep -rlF 'CLAUDE_PLUGIN_ROOT' "$HT/skill/change" 2>/dev/null | wc -l | tr -d ' ') $(find "$HT/skill" 2>/dev/null | grep -c '/evals')"
+[ -f "$HT/skill/change/SKILL.md" ] && [ -f "$HT/skill/change/RULES.md" ] && [ -f "$HT/skill/change/templates/docs-changes/TEMPLATE.md" ] && [ -f "$HT/skill/change/bin/record-review" ] && ok || bad "a file is missing"
+
+it "a score is 1 only when every check passes, and no check is an error"
+score() { printf "$1" | python3 -B "$H/score.py" 2>/dev/null; }
+assert_eq '{"reward": 1, "acceptance": 1.0, "probes": 1.0}' "$(score 'acceptance plain a pass\nprobe trap b pass\n')"
+assert_eq '{"reward": 0, "acceptance": 1.0, "probes": 0.0}' "$(score 'acceptance plain a pass\nprobe trap b fail\n')"
+score '' > /dev/null; assert_eq 1 "$?"
+has "$(python3 -B "$H/score.py" < /dev/null 2>&1)" "score: no check ran"
+
+# trial JOBS JOB NAME REWARD [ERROR]: one result as Harbor writes it
+trial() {
+  mkdir -p "$1/$2/$3/agent"
+  python3 - "$1/$2/$3/result.json" "$4" "${5:-}" <<'PY'
+import json, sys
+reward, error = sys.argv[2], sys.argv[3]
+json.dump({"task_name": "outcome/names-csv", "agent_result": {"cost_usd": None},
+           "verifier_result": None if error else {"rewards": {"reward": int(reward), "acceptance": 1.0, "probes": 0.5}},
+           "exception_info": {"exception_type": error} if error else None}, open(sys.argv[1], "w"))
+PY
+}
+controls() { trial "$1" oracle a "$2" "${5:-}"; trial "$1" nop a "$3"; trial "$1" naive a "$4"; python3 -B "$H/report.py" controls "$1" 1 > /dev/null 2>&1; echo $?; }
+it "the controls pass only when the reference scores 1 and the other two score 0"
+assert_eq "0 1 1 1" "$(controls "$TMPROOT/j1" 1 0 0) $(controls "$TMPROOT/j2" 0 0 0) $(controls "$TMPROOT/j3" 1 1 0) $(controls "$TMPROOT/j4" 1 0 1)"
+it "a trial that broke or is missing is an error, not a score of 0"
+assert_eq 2 "$(controls "$TMPROOT/j5" 1 0 0 DockerError)"
+rm -rf "$TMPROOT/j1/naive"; python3 -B "$H/report.py" controls "$TMPROOT/j1" 1 > /dev/null 2>&1; assert_eq 2 "$?"
+
+L="$TMPROOT/live"; trial "$L" baseline a 0; trial "$L" skill a 1
+echo '{"steps": [{"tool_calls": [{"function_name": "Skill", "arguments": {"skill": "change", "x": "sk-made-up"}}]}]}' > "$L/skill/a/agent/trajectory.json"
+echo 'sk-made-up' > "$L/skill/a/agent/other.txt"
+out="$(ANTHROPIC_API_KEY=sk-made-up python3 -B "$H/report.py" live "$L" 1 "$TMPROOT/out" 2>&1)"; rc=$?
+it "the live report compares the arms, says whether the skill was used, and leaves an unreported cost unknown"
+assert_eq 0 "$rc"
+has "$out" "| baseline | names-csv | 1 | 0 | 0 of 1 | 1.00 | 0.50 | 0 | unknown |"; has "$out" "| skill | names-csv | 1 | 0 | 1 of 1 | 1.00 | 0.50 | 1 | unknown |"
+it "what is published is a fixed list of files, with the key removed"
+[ -f "$TMPROOT/out/skill/a/trajectory.json" ] && [ ! -e "$TMPROOT/out/skill/a/other.txt" ] && ok || bad "$(find "$TMPROOT/out" 2>/dev/null)"
+[ -d "$TMPROOT/out" ] && ! grep -rq 'sk-made-up' "$TMPROOT/out" && ok || bad "the key was published, or nothing was"
+
+it "a pull request runs the controls alone; only a run started by hand reaches the key"
+hw="$(grep -v '^ *#' "$REPO_ROOT/.github/workflows/harbor-evals.yml" 2>/dev/null)"
+has "$hw" "harbor==0.31.0"; has "$hw" "HARBOR_TELEMETRY: 'off'"
+has "$(printf '%s\n' "$hw" | sed -n '/^  live:/,$p')" "if: github.event_name == 'workflow_dispatch'"
+assert_eq "0 2" "$(printf '%s\n' "$hw" | sed '/^  live:/,$d' | grep -c 'secrets\.') $(printf '%s\n' "$hw" | grep -c 'secrets.ANTHROPIC_API_KEY')"
+
 echo "the suites run in CI"
 it "the workflow runs the self-test and this suite"
 wf="$(cat "$REPO_ROOT/.github/workflows/test.yml")"
