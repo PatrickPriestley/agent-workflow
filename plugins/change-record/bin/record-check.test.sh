@@ -249,5 +249,80 @@ if [ -z "${SCAFFOLDING_CHECK:-}" ]; then
   done
 fi
 
+# ---- a tier 1 record in the PR body (2026-12-20-shorter-records, R1 and R2) -------------
+t1body() {  # [section to leave out] -> a body that is a whole tier 1 record
+  local s
+  printf 'Tier: 1\n\n'
+  for s in "Goal" "Probed facts" "Decisions" "Checks" "Outcome"; do
+    [ "$s" = "${1:-}" ] || printf '## %s\nx\n\n' "$s"
+  done
+}
+
+it "a tier 1 record in the PR body, with no record file: pass at tier 1, with no record path"
+repo b1; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$(t1body)")" 2>&1)"; rc=$?
+assert_eq 0 "$rc"; assert_eq "record-check: ok tier=1 record= mode=code" "$out"
+
+for s in "Goal" "Probed facts" "Decisions" "Checks" "Outcome"; do
+  it "a tier 1 body record with no $s section fails and names it"
+  repo "b-$(printf '%s' "$s" | tr -d ' ')"; printf 'bye\n' >> lib.txt; commit "feat: x"
+  out="$(bash "$RC" --body "$(body "$(t1body "$s")")" 2>&1)"; rc=$?
+  assert_eq 1 "$rc"; assert_eq "record-check: the tier 1 record in the PR body has no section: $s" "$out"
+done
+
+it "a tier 1 body record needs no Tasks section, which a record file does"
+has "$(t1body)" "## Outcome"; lacks "$(t1body)" "## Tasks"
+
+it "every missing section of a body record is reported, not only the first"
+repo b-two; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body $'Tier: 1\n\n## Goal\nx\n## Decisions\nx\n## Outcome\nx')" 2>&1)"; rc=$?
+assert_eq 1 "$rc"; has "$out" "has no section: Probed facts"; has "$out" "has no section: Checks"
+
+it "a body written on GitHub, with CRLF line ends, is read the same"
+repo b-crlf; printf 'bye\n' >> lib.txt; commit "feat: x"
+printf '%s\n' "$(t1body)" | sed 's/$/\r/' > "$TMPROOT/crlf.txt"
+out="$(bash "$RC" --body "$TMPROOT/crlf.txt" 2>&1)"; rc=$?
+assert_eq 0 "$rc"; has "$out" "tier=1 record= mode=code"
+
+it "a section name inside a sentence is not a section"
+repo b-prose; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$(t1body Checks)"$'\nThe ## Checks are below.')" 2>&1)"; rc=$?
+assert_eq 1 "$rc"; has "$out" "has no section: Checks"
+
+it "a tier 1 PR that names a record file is checked as a file, as before (R2)"
+repo b-file; record docs/changes/2026-11-07-x.md 1 open; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body $'Change: docs/changes/2026-11-07-x.md\n\nTier: 1')" 2>&1)"; rc=$?
+assert_eq 0 "$rc"; has "$out" "tier=1 record=docs/changes/2026-11-07-x.md mode=code"
+
+it "a record file changed in the range wins over a Tier: 1 line with no sections"
+repo b-changed; record docs/changes/2026-11-07-y.md 1 open; printf 'bye\n' >> lib.txt; commit "feat: y"
+out="$(bash "$RC" --body "$(body 'Tier: 1')" 2>&1)"; rc=$?
+assert_eq 0 "$rc"; has "$out" "record=docs/changes/2026-11-07-y.md"
+
+it "a body that declares Tier: 0 and Tier: 1 fails: it must say which"
+repo b-both; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$(t1body)"$'\nTier: 0')" 2>&1)"; rc=$?
+assert_eq 1 "$rc"; assert_eq "record-check: the PR body declares both Tier: 0 and Tier: 1; declare one of them" "$out"
+
+it "Tier: 2 in the body is not a record: tier 2 needs its file"
+repo b-t2; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$(t1body | sed 's/^Tier: 1$/Tier: 2/')")" 2>&1)"; rc=$?
+assert_eq 1 "$rc"; has "$out" "no change record"
+
+it "the no-record message names the tier 1 body as a way to pass"
+repo b-msg; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body 'just a change')" 2>&1)"
+has "$out" "write a tier 1 record in the PR body under a 'Tier: 1' line"
+
+it "--json reports a body record: pass, tier 1, an empty record"
+repo b-json; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --json --body "$(body "$(t1body)")" 2>/dev/null)"
+assert_eq "pass 1  code" "$(printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"],d["tier"],d["record"],d["mode"])')"
+
+it "--github writes tier=1 and an empty record for a body record"
+repo b-gh; printf 'bye\n' >> lib.txt; commit "feat: x"
+: > "$TMPROOT/gh-out"; GITHUB_OUTPUT="$TMPROOT/gh-out" bash "$RC" --github --body "$(body "$(t1body)")" >/dev/null 2>&1
+assert_eq "tier=1 record= mode=code" "$(tr '\n' ' ' < "$TMPROOT/gh-out" | sed 's/ $//')"
+
 printf 'passed=%d failed=%d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
