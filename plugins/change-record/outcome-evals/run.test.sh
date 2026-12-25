@@ -433,6 +433,7 @@ score() { printf "$1" | python3 -B "$H/score.py" 2>/dev/null; }
 assert_eq '{"reward": 1, "acceptance": 1.0, "probes": 1.0}' "$(score 'acceptance plain a pass\nprobe trap b pass\n')"
 assert_eq '{"reward": 0, "acceptance": 1.0, "probes": 0.0}' "$(score 'acceptance plain a pass\nprobe trap b fail\n')"
 score '' > /dev/null; assert_eq 1 "$?"
+has "$(python3 -B "$H/score.py" < /dev/null 2>&1)" "score: no check ran"
 
 # trial JOBS JOB NAME REWARD [ERROR]: one result as Harbor writes it
 trial() {

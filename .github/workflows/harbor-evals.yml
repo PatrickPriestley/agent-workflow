@@ -1,0 +1,91 @@
+name: harbor evals
+
+# The change skill's outcome evals as Harbor tasks, in Docker on the runner (record
+# docs/changes/2026-12-25-harbor-trial.md). A pull request runs the controls: no model, no
+# key. A run started by hand then also runs Claude Code with and without the skill, which
+# spends money: at most one dollar a trial.
+
+on:
+  pull_request:
+    paths:
+      - 'plugins/change-record/**'
+      - '.github/workflows/harbor-evals.yml'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: The task to run
+        type: choice
+        options: [names-csv, names-file, format-json, repeat, defect-whitespace]
+        default: names-csv
+      model:
+        description: The Claude model
+        type: string
+        default: claude-sonnet-5-5
+      runs:
+        description: Trials in each arm
+        type: choice
+        options: ['1', '3', '5']
+        default: '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbor-evals-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  HARBOR_TELEMETRY: 'off'
+  # Harbor's own dependencies as they were on this day
+  UV_EXCLUDE_NEWER: '2026-12-25T00:00:00Z'
+
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pipx install uv && uv tool install harbor==0.31.0
+      - run: bash plugins/change-record/outcome-evals/harbor/build.sh "$RUNNER_TEMP/harbor"
+      - run: harbor lint "$RUNNER_TEMP"/harbor/tasks/*
+      - run: bash plugins/change-record/outcome-evals/harbor/controls.sh "$RUNNER_TEMP/harbor" "$RUNNER_TEMP/jobs"
+
+  live:
+    if: github.event_name == 'workflow_dispatch'
+    needs: controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pipx install uv && uv tool install harbor==0.31.0
+      - run: bash plugins/change-record/outcome-evals/harbor/build.sh "$RUNNER_TEMP/harbor"
+      - name: Claude Code without the skill, then with it
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TASK: ${{ inputs.task }}
+          MODEL: ${{ inputs.model }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          arm() {
+            harbor run -p "$RUNNER_TEMP/harbor/tasks/$TASK" -a claude-code -m "anthropic/$MODEL" \
+              --ak version=2.1.316 --ak max_budget_usd=1 -k "$RUNS" -n 2 \
+              -o "$RUNNER_TEMP/jobs" --yes --quiet --job-name "$@"
+          }
+          arm baseline
+          arm skill --skill "$RUNNER_TEMP/harbor/skill/change"
+      - name: Report
+        if: ${{ !cancelled() }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RUNS: ${{ inputs.runs }}
+        run: python3 plugins/change-record/outcome-evals/harbor/report.py live "$RUNNER_TEMP/jobs" "$RUNS" "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: harbor-evidence
+          path: ${{ runner.temp }}/evidence
+          retention-days: 14

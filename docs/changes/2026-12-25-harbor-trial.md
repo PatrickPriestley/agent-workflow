@@ -50,3 +50,19 @@ Actions minutes are free on a public repository. A trial beside `run.sh`, not a 
 
 ## Outcome
 
+The controls run and hold. A live run has not been made: it needs this workflow on `main` and
+the owner's word to spend.
+
+```
+$ bash plugins/change-record/outcome-evals/run.test.sh | tail -1
+passed=113 failed=0
+$ bash plugins/change-record/outcome-evals/harbor/controls.sh "$d/build" "$d/jobs"; echo $?
+0
+$ python3 plugins/change-record/outcome-evals/harbor/report.py controls /nowhere 5; echo $?
+report: trials are missing or broke in oracle, nop, naive
+2
+```
+
+The local control run used a stand-in base image, since Docker Hub could not be reached; the
+pull request's run is the first on the pinned one. Guards in `report.py` and `score.py`: six
+broken in turn, five caught; the sixth got a test.
