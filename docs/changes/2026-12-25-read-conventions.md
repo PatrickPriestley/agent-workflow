@@ -9,9 +9,7 @@ approvers: []
 
 ## Goal
 
-An agent with the `change` skill follows what the repository's README asks for. The outcome
-task that showed it does not, `names-csv`, also says what an empty item means, so that
-following the README cannot cost it a hidden test.
+An agent with the `change` skill reads and follows what the repository's README asks for.
 
 ## Probed facts
 
@@ -33,21 +31,19 @@ following the README cannot cost it a hidden test.
 - One sentence in step 2 of the skill. Rejected: putting it in `RULES.md` as well, which would
   say it twice. Rejected: leaving the skill alone because its score is already higher; that
   score may come partly from not having seen the rule.
-- The prompt of `names-csv` says an empty item is skipped. Rejected: accepting either reading
-  in the hidden tests, which would then check less. A list with no name in it stays unsaid,
-  since that is what the README's convention decides.
-- Scores of `names-csv` from before this change are not comparable with later ones. The
-  committed matrix of 2026-11-14 stays as it was, with a note beside it.
-- The bar, set before the run: with the skill, 5 of 5 runs read the README before the code,
-  and more than the earlier 3 of 6 pass every bad-input probe. If the README is not read, the
+- The prompt of `names-csv` stays as it was. Tried and undone: a sentence saying an empty item
+  is skipped (the first run under Outcome).
+- The bar, set before the second run: with the skill, 5 of 5 runs read the README before the
+  code, and more than 3 of 5 pass every bad-input probe. If the README is not read, the
   sentence does not work and comes out.
-- What the run cannot show: the prompt and the skill change together, so a better score is
-  not the sentence's alone. They are separate commits, so the prompt can be measured by itself.
+- Expected cost: having read the rule, the skill's runs may refuse `Ana,,Bo`, as the baseline
+  does, and lose two hidden tests. Whether those tests should accept that reading is the
+  owner's to decide, in a change of its own.
 
 ## Tasks
 
-1. The prompt, then the skill. Test: `outcome-evals/run.test.sh`, which fails today because
-   neither text is there.
+1. The skill. Test: `outcome-evals/run.test.sh`, which fails today because the sentence is not
+   there.
 
 ## Checks
 
@@ -56,3 +52,10 @@ following the README cannot cost it a hidden test.
 
 ## Outcome
 
+First run (Actions run 51837896616, at `a695aaa`, five tries an arm), with the skill's sentence
+and with the prompt also saying "An empty item in the list is skipped.":
+
+- The README was read before the code by 5 of 5 runs with the skill.
+- All ten programs, in both arms, fail the same three checks: they print nothing and exit 0 for
+  `,,` and for an empty list, and they keep the spaces in `Ana, Bo , Cy`. The agents' records
+  give the new sentence as the reason. So the prompt was at fault, and it was put back.

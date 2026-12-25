@@ -428,10 +428,7 @@ it "the skill's copy names no plugin folder, holds the files it refers to, and n
 assert_eq "0 0" "$(grep -rlF 'CLAUDE_PLUGIN_ROOT' "$HT/skill/change" 2>/dev/null | wc -l | tr -d ' ') $(find "$HT/skill" 2>/dev/null | grep -c '/evals')"
 [ -f "$HT/skill/change/SKILL.md" ] && [ -f "$HT/skill/change/RULES.md" ] && [ -f "$HT/skill/change/templates/docs-changes/TEMPLATE.md" ] && [ -f "$HT/skill/change/bin/record-review" ] && ok || bad "a file is missing"
 
-it "the names-csv prompt says what an empty item means, and leaves a list with no name to the README (record 2026-12-25-read-conventions)"
-p="$(cat "$HT/tasks/names-csv/instruction.md" 2>/dev/null)"
-has "$p" "An empty item in the list is skipped."; lacks "$p" "no name"
-it "the skill has the conventions read before the record is written"
+it "the skill has the conventions read before the record is written (record 2026-12-25-read-conventions)"
 step="$(sed -n '/^## 2\. Probe, then record/,/^## 3\./p' "$HT/skill/change/SKILL.md" 2>/dev/null | tr '\n' ' ')"
 has "$step" "Read the repository's README and any stated conventions before writing the record."
 
