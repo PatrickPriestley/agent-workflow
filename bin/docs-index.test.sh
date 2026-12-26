@@ -192,5 +192,48 @@ it "this repository's own index is current"
 out="$(bash "$DI" --root "$root" --check 2>&1)"; assert_eq 0 "$?"
 has "$(cat "$root/docs/README.md" 2>/dev/null)" "## Change records ("
 
+# docs-wiki: the same pages as wiki pages (plan docs/plans/2026-12-26-wiki-sync.md). Its tests
+# are here, not in a file of their own: a new test file means recompiling the agents'
+# allowlists, which this trial is not worth.
+DW="$here/docs-wiki"
+tree wiki; W="$TMPROOT/wikiout"; mkdir -p "$W/.git"; echo stale > "$W/old-page.md"; echo keep > "$W/.git/config"
+record 2026-11-08-first.md 1 done "The first thing is true"
+page plans/2026-11-02-plan.md "A plan"; page plans/2026-12-01-newer.md "A newer plan"; page notes.md "Notes"; page changes/TEMPLATE.md "Template"
+printf '# Index\n\n[first](changes/2026-11-08-first.md) [dir](plans/) [web](https://example.com/a.md) [top](#index)\n' > "$T/docs/README.md"
+printf '# A plan\n\nSee [the record](../changes/2026-11-08-first.md#goal), [the rules](../../AGENT-WORKFLOW.md) and [notes](../notes.md).\n\n```\n[not a link](../notes.md)\n```\n' > "$T/docs/plans/2026-11-02-plan.md"
+wiki() { out="$(python3 -B "$DW" "$T/docs" "$W" --repo me/repo 2>&1)"; rc=$?; }
+wiki
+it "wiki: every page becomes one flat page, the index becomes Home, and a template is left out"
+assert_eq 0 "$rc"
+assert_eq "Home.md _Footer.md _Sidebar.md changes-2026-11-08-first.md notes.md plans-2026-11-02-plan.md plans-2026-12-01-newer.md" "$(ls -A "$W" | grep -v '^\.git$' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+it "wiki: a page that is no longer in docs/ is removed, and the clone's .git is left alone"
+[ ! -e "$W/old-page.md" ] && [ "$(cat "$W/.git/config")" = keep ] && ok || bad "$(ls -A "$W")"
+it "wiki: a link to another page names its wiki page and keeps its anchor"
+plan="$(cat "$W/plans-2026-11-02-plan.md")"
+has "$plan" "[the record](changes-2026-11-08-first#goal)"; has "$plan" "[notes](notes)"; has "$(cat "$W/Home.md")" "[first](changes-2026-11-08-first)"
+it "wiki: a link to anything that is not a page goes to the file in the repository"
+has "$plan" "[the rules](https://github.com/me/repo/blob/main/AGENT-WORKFLOW.md)"; has "$(cat "$W/Home.md")" "[dir](https://github.com/me/repo/blob/main/docs/plans)"
+it "wiki: a web link, an anchor and text in a code block are left as they are"
+has "$(cat "$W/Home.md")" "[web](https://example.com/a.md) [top](#index)"; has "$plan" "[not a link](../notes.md)"
+it "wiki: the sidebar lists Home, then each folder newest first by title"
+side="$(cat "$W/_Sidebar.md")"
+has "$side" "[Home](Home)"; has "$side" "**Plans**"; has "$side" "[The first thing is true](changes-2026-11-08-first)"
+a="$(printf '%s\n' "$side" | grep -nF 'A newer plan' | cut -d: -f1)"; b="$(printf '%s\n' "$side" | grep -nF '[A plan]' | cut -d: -f1)"
+[ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ok || bad "newer=$a older=$b"
+it "wiki: the footer says the pages are generated, and running twice changes nothing"
+has "$(cat "$W/_Footer.md")" "Generated from"; has "$(cat "$W/_Footer.md")" "https://github.com/me/repo/tree/main/docs"
+before="$(cd "$W" && cat ./*.md | cksum)"; wiki; assert_eq "$before" "$(cd "$W" && cat ./*.md | cksum)"
+it "wiki: two pages that would share a name are an error, and nothing is written"
+tree clash; page a/b.md "One"; page a-b.md "Two"; W2="$TMPROOT/wiki2"; mkdir -p "$W2"
+out="$(python3 -B "$DW" "$T/docs" "$W2" --repo me/repo 2>&1)"; assert_eq 2 "$?"; has "$out" "docs-wiki: two pages would be named a-b"
+assert_eq "" "$(ls -A "$W2")"
+it "wiki: wrong arguments exit 2 with the usage"
+out="$(python3 -B "$DW" "$T/docs" 2>&1)"; assert_eq 2 "$?"; has "$out" "usage: docs-wiki DOCS DEST --repo OWNER/NAME"
+it "wiki: the workflow syncs on a push to main and by hand, with write access and nothing more"
+ww="$(grep -v '^ *#' "$root/.github/workflows/docs-wiki.yml" 2>/dev/null)"
+has "$ww" "    branches: [main]"; has "$ww" "  workflow_dispatch:"; has "$ww" "  contents: write"; lacks "$ww" "pull_request"
+has "$ww" 'python3 -B bin/docs-wiki docs "$RUNNER_TEMP/wiki" --repo "$GITHUB_REPOSITORY"'
+has "$ww" '${GITHUB_REPOSITORY}.wiki.git'; has "$ww" "::error::"
+
 printf 'passed=%d failed=%d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
