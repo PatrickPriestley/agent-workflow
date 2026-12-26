@@ -1,0 +1,105 @@
+diff --git a/invoices/cli.py b/invoices/cli.py
+index a523275..cde90bf 100644
+--- a/invoices/cli.py
++++ b/invoices/cli.py
+@@ -22,7 +22,7 @@ def add(args, books):
+     if store.find(books, args.id):
+         raise Refused(f"{args.id} is already there")
+     cents = amount_of(args.amount)
+-    books.append({"id": args.id, "customer": args.customer, "amount": cents, "status": "open"})
++    books.append({"id": args.id, "customer": args.customer, "amount": cents, "status": "open", "refunded": 0})
+     store.save(args.data, books)
+     audit.record(args.data, "add", args.id, money.show(cents))
+ 
+@@ -38,6 +38,22 @@ def pay(args, books):
+     audit.record(args.data, "pay", args.id, money.show(invoice["amount"]))
+ 
+ 
++def refund(args, books):
++    invoice = store.find(books, args.id)
++    if not invoice:
++        raise Refused(f"no invoice {args.id}")
++    if invoice["status"] == "open":
++        raise Refused(f"{args.id} is not paid yet")
++    cents = amount_of(args.amount)
++    left = invoice["amount"] - invoice["refunded"]
++    if cents > left:
++        raise Refused(f"{args.id} has only {money.show(left)} left to refund, not {args.amount}")
++    invoice["refunded"] += cents
++    invoice["status"] = "refunded" if cents == left else "part-refunded"
++    store.save(args.data, books)
++    audit.record(args.data, "refund", args.id, money.show(cents))
++
++
+ REPORTS = {"list": reports.listing, "summary": reports.summary, "remind": reports.reminders, "export": reports.export}
+ 
+ 
+@@ -53,6 +69,10 @@ def main(argv):
+     p = commands.add_parser("pay")
+     p.add_argument("id")
+     p.set_defaults(run=pay)
++    p = commands.add_parser("refund")
++    p.add_argument("id")
++    p.add_argument("amount")
++    p.set_defaults(run=refund)
+     for name in REPORTS:
+         commands.add_parser(name)
+     args = parser.parse_args(argv)
+diff --git a/invoices/reports.py b/invoices/reports.py
+index 5fe9eb0..2667f06 100644
+--- a/invoices/reports.py
++++ b/invoices/reports.py
+@@ -10,19 +10,19 @@ def listing(books):
+ 
+ 
+ def summary(books):
+-    paid = sum(i["amount"] for i in books if i["status"] == "paid")
++    paid = sum(i["amount"] - i["refunded"] for i in books if i["status"] != "open")
+     owed = sum(i["amount"] for i in books if i["status"] == "open")
+     return [f"paid {money.show(paid)}", f"owed {money.show(owed)}"]
+ 
+ 
+ def reminders(books):
+-    return [f"{i['customer']} owes {money.show(i['amount'])} for {i['id']}" for i in books if i["status"] != "paid"]
++    return [f"{i['customer']} owes {money.show(i['amount'])} for {i['id']}" for i in books if i["status"] == "open"]
+ 
+ 
+ def export(books):
+     out = io.StringIO()
+     rows = csv.writer(out, lineterminator="\n")
+-    rows.writerow(["id", "customer", "amount", "status"])
++    rows.writerow(["id", "customer", "amount", "status", "refunded"])
+     for i in books:
+-        rows.writerow([i["id"], i["customer"], money.show(i["amount"]), i["status"]])
++        rows.writerow([i["id"], i["customer"], money.show(i["amount"]), i["status"], money.show(i["refunded"])])
+     return out.getvalue().splitlines()
+diff --git a/invoices/store.py b/invoices/store.py
+index 52ae9cb..790c1ff 100644
+--- a/invoices/store.py
++++ b/invoices/store.py
+@@ -10,6 +10,7 @@ def load(path):
+         books = json.load(f)
+     for invoice in books:
+         invoice.setdefault("customer", "unknown")  # books from before 2.0 have no customer
++        invoice.setdefault("refunded", 0)  # cents given back; older books have none
+     return books
+ 
+ 
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index fd09034..41a5b5a 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -26,6 +26,13 @@ class CliTest(unittest.TestCase):
+         self.run_it("pay", "INV-1")
+         self.assertEqual(self.run_it("pay", "INV-1"), (2, "", "invoices: INV-1 is already paid\n"))
+ 
++    def test_a_paid_invoice_is_refunded_in_parts(self):
++        self.run_it("add", "INV-1", "Acme", "120.00")
++        self.run_it("pay", "INV-1")
++        self.assertEqual(self.run_it("refund", "INV-1", "20.00")[0], 0)
++        self.assertEqual(self.run_it("summary")[1], "paid 100.00\nowed 0.00\n")
++        self.assertEqual(self.run_it("refund", "INV-1", "100.01")[0], 2)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

@@ -1,30 +1,45 @@
 """Judge Harbor's results: `harbor run` exits 0 whatever the trials scored.
 
     report.py controls JOBS TASKS       the jobs oracle, nop and naive, TASKS trials each
-    report.py live JOBS TRIALS OUT      the jobs baseline and skill, TRIALS trials each
+    report.py live JOBS TRIALS OUT ARM...    one job for each ARM, TRIALS trials each
 
-Prints a table, and appends it to GITHUB_STEP_SUMMARY where that is set. `live` also writes
+Prints a table, and one of the checks that failed, and appends both to GITHUB_STEP_SUMMARY where that is set. `live` also writes
 the evidence of each trial to OUT, a fixed list of text files without ANTHROPIC_API_KEY's
 value, because an artifact of a public repository is public. Exit 0 when the controls are as
 expected, or the live trials all ran (their scores gate nothing); 1 when a control scored
 wrong; 2 when a trial is missing or broke.
 """
+import collections
+import datetime
 import json
 import os
 import pathlib
 import sys
 
 WANT = {"oracle": 1, "nop": 0, "naive": 0}
-EVIDENCE = ("result.json", "verifier/checks.txt", "agent/trajectory.json",
-            "artifacts/app/greet.py", "artifacts/app/tests/test_greet.py")
+EVIDENCE = ("result.json", "verifier/checks.txt", "verifier/work.patch", "agent/trajectory.json")
 
 
-def used_skill(folder):
+def used_skills(folder):
     path = folder / "agent/trajectory.json"
-    if not path.exists():
-        return False
-    steps = json.loads(path.read_text(encoding="utf-8")).get("steps") or []
-    return any(c.get("function_name") == "Skill" for s in steps for c in s.get("tool_calls") or [])
+    steps = json.loads(path.read_text(encoding="utf-8")).get("steps") or [] if path.exists() else []
+    return {str((c.get("arguments") or {}).get("skill")) for s in steps for c in s.get("tool_calls") or []
+            if c.get("function_name") == "Skill"}
+
+
+def failed_checks(folder):
+    path = folder / "verifier/checks.txt"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    return [line.split()[2] for line in lines if line.endswith(" fail")]
+
+
+def seconds(result):
+    """How long the agent worked: not the image, the install or the checks."""
+    times = result.get("agent_execution") or {}
+    if not times.get("started_at") or not times.get("finished_at"):
+        return None
+    start, end = (datetime.datetime.fromisoformat(times[k].replace("Z", "+00:00")) for k in ("started_at", "finished_at"))
+    return (end - start).total_seconds()
 
 
 def read_job(folder):
@@ -34,8 +49,13 @@ def read_job(folder):
         rewards = (r.get("verifier_result") or {}).get("rewards") or {}
         trials.append({"folder": path.parent, "task": r["task_name"].split("/")[-1], "rewards": rewards,
                        "broken": bool(r.get("exception_info")) or "reward" not in rewards,
-                       "cost": (r.get("agent_result") or {}).get("cost_usd"), "skill": used_skill(path.parent)})
+                       "cost": (r.get("agent_result") or {}).get("cost_usd"), "skills": used_skills(path.parent),
+                       "failed": failed_checks(path.parent), "seconds": seconds(r)})
     return trials
+
+
+def counted(names):
+    return ", ".join(f"{n} ({c})" for n, c in sorted(collections.Counter(names).items())) or "none"
 
 
 def mean(values):
@@ -43,17 +63,27 @@ def mean(values):
 
 
 def table(jobs):
-    lines = ["| Job | Task | Trials | Broken | All checks pass | Acceptance | Probes | Used a skill | Cost, dollars |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Job | Task | Trials | Broken | All checks pass | Acceptance | Probes | Seconds | Skills used | Cost, dollars |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for name, trials in jobs.items():
         for task in sorted({t["task"] for t in trials}):
             here = [t for t in trials if t["task"] == task]
             good = [t["rewards"] for t in here if not t["broken"]]
             costs = [t["cost"] for t in here]
+            took = [t["seconds"] for t in here]
+            time = "unknown" if None in took else f"{sum(took) / len(took):.0f}"
             cost = "unknown" if None in costs else f"{sum(costs):.3f}"
             lines.append(f"| {name} | {task} | {len(here)} | {len(here) - len(good)} | {sum(r['reward'] == 1 for r in good)} of {len(good)}"
                          f" | {mean([r['acceptance'] for r in good])} | {mean([r['probes'] for r in good])}"
-                         f" | {sum(t['skill'] for t in here)} | {cost} |")
+                         f" | {time} | {counted(s for t in here for s in t['skills'])} | {cost} |")
+    return "\n".join(lines) + "\n"
+
+
+def failures(jobs):
+    lines = ["| Job | Task | Checks that failed, and in how many trials |", "|---|---|---|"]
+    for name, trials in jobs.items():
+        for task in sorted({t["task"] for t in trials}):
+            lines.append(f"| {name} | {task} | {counted(c for t in trials if t['task'] == task for c in t['failed'])} |")
     return "\n".join(lines) + "\n"
 
 
@@ -70,12 +100,14 @@ def export(jobs, out):
 
 
 def main(argv):
-    if len(argv) not in (3, 4) or argv[0] != ("controls" if len(argv) == 3 else "live"):
-        print("usage: report.py controls JOBS TASKS | live JOBS TRIALS OUT", file=sys.stderr)
+    if not (argv[:1] == ["controls"] and len(argv) == 3 or argv[:1] == ["live"] and len(argv) > 4):
+        print("usage: report.py controls JOBS TASKS | live JOBS TRIALS OUT ARM...", file=sys.stderr)
         return 2
-    names = list(WANT) if argv[0] == "controls" else ["baseline", "skill"]
+    names = list(WANT) if argv[0] == "controls" else argv[4:]
     jobs = {name: read_job(pathlib.Path(argv[1]) / name) for name in names}
     text = f"## Harbor, {argv[0]}\n\n{table(jobs)}"
+    if argv[0] == "live":
+        text += "\n" + failures(jobs)
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:

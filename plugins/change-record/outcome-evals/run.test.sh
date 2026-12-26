@@ -444,7 +444,7 @@ assert_eq "10 4" "$(refunds naive | grep -c ' trap .* fail$') $(refunds naive | 
 it "the work is found in the checkout, or on the branch committed to last when the checkout is untouched"
 W="$TMPROOT/work"; mkdir -p "$W/base"; echo one > "$W/base/f"
 g() { git -C "$1" -c user.name=t -c user.email=t@example.com "${@:2}"; }
-start() { rm -rf "$W/app" "$W/tree"; cp -R "$W/base" "$W/app"; g "$W/app" init -q -b main; g "$W/app" add -A; g "$W/app" commit -q -m base; }
+start() { rm -rf "$W/app" "$W/tree"; cp -R "$W/base" "$W/app"; g "$W/app" init -q -b main; g "$W/app" add -A; GIT_COMMITTER_DATE=2026-01-01T00:00:00Z g "$W/app" commit -q -m base; }
 found() { bash "$H/find-work.sh" "$W/app" "$W/base" > /dev/null 2>&1; cat "$W/app/f"; }
 start; echo two > "$W/app/f"; assert_eq "two" "$(found)"
 start; g "$W/app" worktree add -q "$W/tree" -b feat 2>/dev/null; echo three > "$W/tree/f"; g "$W/tree" commit -q -am work; assert_eq "three" "$(found)"

@@ -1,7 +1,7 @@
 ---
 id: 2026-12-25-harbor-more-skills
 tier: 1
-status: open
+status: done
 requester: Patrick Priestley, in chat on 2026-12-25 ("Yes" to a skill to choose, times and failed checks in the report, and one realistic task)
 approvers: []
 ---
@@ -51,3 +51,15 @@ The Harbor workflow can put a number on the first of them, against `change` and 
 
 ## Outcome
 
+```
+$ bash plugins/change-record/outcome-evals/run.test.sh | tail -1
+passed=133 failed=0
+$ bash plugins/change-record/outcome-evals/harbor/controls.sh "$d/build" "$d/jobs"; echo $?
+0
+```
+
+18 control trials scored as they must, in local Docker on a stand-in base image. Two more, with
+the reference committed only in a worktree outside `/app`, scored 1. Six guards were broken
+in turn; one survived (the newest branch, not the oldest) and its test was made to tell them
+apart. No model was run: what `feature-loop` does in Harbor, and what a trial of
+`invoice-refunds` costs, are not known yet.
