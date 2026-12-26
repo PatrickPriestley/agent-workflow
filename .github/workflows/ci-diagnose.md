@@ -133,8 +133,6 @@ tools:
     - "bash /tmp/gh-aw/agent/ci/head/pr-agent/try.test.sh"
     - "bash /tmp/gh-aw/agent/ci/head/pr-agent/verify-image.test.sh"
     - "bash /tmp/gh-aw/agent/ci/head/pr-agent/workflow.test.sh"
-    - "bash /tmp/gh-aw/agent/ci/head/skills/plan/scripts/test-pre-commit-green-phase.sh"
-    - "bash /tmp/gh-aw/agent/ci/head/skills/plan/scripts/test-pretooluse-green-phase.sh"
     - "node --test /tmp/gh-aw/agent/ci/head/evals/context.test.cjs"
     - "node --test /tmp/gh-aw/agent/ci/head/plugins/change-record/evals/cases.test.cjs"
     # END test files

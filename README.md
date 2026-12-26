@@ -13,76 +13,29 @@ Cursor, Gemini), plus the two commands that make it hold:
   not a Conventional Commit, or when the message or an added line carries AI attribution.
 - `bin/pr-size`: how many reviewable lines a branch adds, generated files left out, and
   whether to split it. `agent-review` and CI warn above its stop limit.
-- `skills/intent`, `skills/spec`, `skills/plan`: the formal SDLC for changes that need
-  agreement before code exists (see "Which loop to use"), and `skills/incident-to-eval`
-  to turn a fixed production failure into a permanent regression case.
+- `skills/incident-to-eval`: turns a fixed production failure into a permanent regression case.
 - `AGENT-WORKFLOW.md`: the rules every agent loads at session start.
 
 ## Which loop to use
 
-Use the formal `intent` → `spec` → `plan` loop when the decisions need recording and agreeing
-before code exists. Use `feature-loop` when you are the one deciding and the code plus a short
-note is enough record.
+**Use `feature-loop`** when you own the decision, can state the goal in a sentence, and it fits
+on one pull request that can be reverted. Most features, fixes and refactors are this.
 
-Choose intent, spec and plan when any of these holds:
+**Use one change record, tier 2** (the `change` skill, in the `change-record` plugin below) when
+any of these holds:
 
-- **Someone else has to agree:** a teammate, a stakeholder or a reviewer of the
-  requirements, not just of the code. Each stage ends at a human gate for that reason.
-- **The problem is clearer than the solution.** The intent captures the problem in the
-  originator's words; the spec is where competing designs are argued before anyone builds.
-- **The change is hard to undo or crosses boundaries:** a data model or migration, a public
-  API, a security or compliance surface, or work spanning several systems or teams. The spec
-  stage applies the policy skills and flags concerns.
-- **You need traceability later:** an audit trail, or "why did we build it this way"
-  months on, with numbered requirements tied to the plan.
-- **It is more than one PR of work,** or more than one person or agent builds pieces of it.
+- Someone else has to agree before code exists.
+- The change is hard to undo or crosses a boundary: a migration, a public API, a security or
+  compliance surface, another team's system.
+- It takes more than one pull request, or you will need to say later why it was built this way.
 
-Choose feature-loop when you own the decision and can state the goal in a sentence, it fits
-on one branch and one PR and can be reverted, and what is uncertain is technical (which
-probing settles) rather than what should be built. Most day-to-day features, fixes,
-refactors and tooling changes fall here.
+The record holds the problem and its evidence, the requirements, the options with a
+recommendation, and the tasks. All open questions are asked in one message, and it is approved
+once, before code. For a known problem whose fix needs approval, have a different model attack
+the options first: `agent-review plan docs/changes/<id>.md`.
 
-In between:
-
-- **A small change that still needs sign-off:** write the intent with `size: small`. It
-  skips the spec stage, and the plan names one requirement.
-- **Starting light and finding it bigger:** feature-loop stops when two readings of the
-  request lead to different work, or when scope would grow. That is the moment to write an
-  intent instead of pushing on.
-
-A quick test: if you would be comfortable explaining the decision in a PR description after
-the fact, use feature-loop. If someone should approve the decision before the code exists,
-use the intent path.
-
-### Known problem, solution needs approval
-
-A long-standing production bug or batch-job failure, where the cause is understood, there
-are several candidate fixes, and the chosen one must meet internal guidelines or be approved
-by an architecture team, goes through the formal path. The alignment happens in the spec.
-
-- **Intent: short and heavy on evidence.** Incident history, failure rates or failed runs,
-  business impact and hard constraints (batch window, data volume, SLA). No solutions: the
-  intent skill keeps them out so the problem record is not anchored to the first idea. The
-  proposed outcome says what must be true afterwards, for example "the nightly run finishes
-  within its window and a failure no longer needs a manual restart".
-- **Spec: where the options are argued and approved.** Describe each candidate in the
-  Design section with its trade-offs and the recommended one. The spec skill checks the
-  design against every policy skill and turns each conflict into a concern with a named
-  owner (for example the architecture team), which must be resolved before approval. A
-  production batch job is usually `risk: high`, which makes `tech_lead_signoff` mandatory.
-- **Plan: only after approval,** built from the chosen option. The rejected options go in
-  its "Alternatives not taken" section with the reason each lost.
-
-To make this work well:
-
-1. **Write your architecture guidelines as policy skills** (`policy: true` in the skill's
-   frontmatter). The spec skill checks only the policies it can find, and reports any area
-   left unchecked rather than inventing standards.
-2. **Attack the spec before the review meeting:** `agent-review plan docs/specs/<id>.md`
-   has a different model hunt the chosen option for failure modes (restarts, partial runs,
-   ordering, idempotency), so reviewers spend their time on the trade-offs.
-3. **After the fix ships, run the `incident-to-eval` skill** to turn the production failure
-   into a permanent regression case.
+Until 2026-12-25 this was three skills (intent, spec and plan), each with its own document
+and pull request (record `docs/changes/2026-12-25-retire-intent-spec-plan.md`).
 
 ## Install
 
@@ -124,7 +77,7 @@ Claude Code users can take the skills as a plugin instead of linking them:
 
 (`/plugin marketplace add ...` and `/plugin install ...` inside a session do the same.) The
 repository is private, so each teammate needs read access to it on GitHub. The plugin carries
-the six skills only: the rules file, `agent-review`, `commit-gate` and `pr-size` still come
+the skills only: the rules file, `agent-review`, `commit-gate` and `pr-size` still come
 from `install.sh`. Cursor, Codex, OpenCode and Gemini users use `install.sh` alone.
 
 ### change-record, a second plugin

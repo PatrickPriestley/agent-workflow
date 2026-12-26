@@ -114,8 +114,6 @@ tools:
     - "bash pr-agent/try.test.sh"
     - "bash pr-agent/verify-image.test.sh"
     - "bash pr-agent/workflow.test.sh"
-    - "bash skills/plan/scripts/test-pre-commit-green-phase.sh"
-    - "bash skills/plan/scripts/test-pretooluse-green-phase.sh"
     - "node --test evals/context.test.cjs"
     - "node --test plugins/change-record/evals/cases.test.cjs"
     - "bash /tmp/gh-aw/agent/verify/base/bin/agent-allowlists.test.sh"
@@ -166,8 +164,6 @@ tools:
     - "bash /tmp/gh-aw/agent/verify/base/pr-agent/try.test.sh"
     - "bash /tmp/gh-aw/agent/verify/base/pr-agent/verify-image.test.sh"
     - "bash /tmp/gh-aw/agent/verify/base/pr-agent/workflow.test.sh"
-    - "bash /tmp/gh-aw/agent/verify/base/skills/plan/scripts/test-pre-commit-green-phase.sh"
-    - "bash /tmp/gh-aw/agent/verify/base/skills/plan/scripts/test-pretooluse-green-phase.sh"
     - "node --test /tmp/gh-aw/agent/verify/base/evals/context.test.cjs"
     - "node --test /tmp/gh-aw/agent/verify/base/plugins/change-record/evals/cases.test.cjs"
     # END test files

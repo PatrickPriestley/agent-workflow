@@ -14,7 +14,7 @@ cd "$(git rev-parse --show-toplevel)"
 check=false; [ "${1:-}" = --check ] && check=true
 [ $# -eq 0 ] || $check || { echo "usage: agent-allowlists-sync [--check]" >&2; exit 2; }
 
-bash_tests() { git ls-files '*.test.sh' 'skills/plan/scripts/test-*.sh' 'plugins/change-record/outcome-evals/checks/selftest.sh' | sort -u; }
+bash_tests() { git ls-files '*.test.sh' 'plugins/change-record/outcome-evals/checks/selftest.sh' | sort -u; }
 node_tests() { git ls-files '*.test.cjs' '*.test.js' '*.test.mjs' | sort -u; }
 entries() {  # PREFIX... -> one '- "..."' line per test file, for each path prefix given
   local p
