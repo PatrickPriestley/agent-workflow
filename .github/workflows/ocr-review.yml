@@ -50,7 +50,7 @@ jobs:
       issues: write
     steps:
       # v1.14.1, pinned to the tag's commit.
-      - uses: alibaba/open-code-review@284ff013f0705ae6cac4c8dfbffa2f2551886d56
+      - uses: alibaba/open-code-review@814bc27283301154d6cc056709fe1df8de157870
         with:
           ocr_version: '1.14.1'
           # Claude, while the OpenAI credit PR-Agent and the first OCR runs used
