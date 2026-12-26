@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""docs-wiki DOCS DEST --repo OWNER/NAME: write the markdown under DOCS as GitHub wiki pages.
+
+DEST is a clone of the repository's wiki (OWNER/NAME.wiki.git). A wiki is flat, so a page's
+name is its path with "/" as "-" and without ".md": docs/plans/2026-12-20-x.md becomes
+plans-2026-12-20-x. DOCS/README.md becomes Home. A TEMPLATE.md is left out. Every *.md at the
+top of DEST is removed first, so a page deleted from DOCS leaves the wiki; nothing else in
+DEST is touched.
+
+A relative link to another page is rewritten to that page's name, with its anchor. A relative
+link to anything else goes to the file on GitHub, on main. Web links, anchors and text inside
+code fences are left alone. _Sidebar.md lists Home, the pages directly under DOCS, then each
+folder newest first by file name, by title. _Footer.md says the pages are generated: an edit
+made in the wiki is lost at the next run.
+
+The output holds no time, so running twice changes nothing. Exit 2: usage, DOCS or DEST is
+not a directory, or two pages would get one name (nothing is written).
+"""
+import os
+import pathlib
+import re
+import sys
+
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def fail(text):
+    print(f"docs-wiki: {text}", file=sys.stderr)
+    return 2
+
+
+def title(path):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return path.stem
+
+
+def rewrite(text, page, docs, names, base):
+    def link(match):
+        target, _, anchor = match.group(1).partition("#")
+        if not target or "://" in target or target.startswith(("/", "mailto:")):
+            return match.group(0)
+        path = pathlib.Path(os.path.normpath(page.parent / target))
+        if path in names:
+            return f"]({names[path]}{'#' + anchor if anchor else ''})"
+        try:
+            inside = path.relative_to(docs.parent).as_posix()
+        except ValueError:
+            return match.group(0)
+        return f"]({base}/blob/main/{inside}{'#' + anchor if anchor else ''})"
+
+    out, fenced = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        out.append(line if fenced else LINK.sub(link, line))
+    return "\n".join(out)
+
+
+def main(argv):
+    if len(argv) != 4 or argv[2] != "--repo" or not re.fullmatch(r"[\w.-]+/[\w.-]+", argv[3]):
+        print("usage: docs-wiki DOCS DEST --repo OWNER/NAME", file=sys.stderr)
+        return 2
+    docs, dest = pathlib.Path(os.path.abspath(argv[0])), pathlib.Path(argv[1])
+    for folder in (docs, dest):
+        if not folder.is_dir():
+            return fail(f"{folder} is not a directory")
+    base = f"https://github.com/{argv[3]}"
+
+    names = {}
+    for path in sorted(docs.rglob("*.md")):
+        rel = path.relative_to(docs)
+        if path.name == "TEMPLATE.md":
+            continue
+        if rel.as_posix() == "README.md":
+            name = "Home"
+        else:
+            parts = rel.with_suffix("").parts
+            name = "-".join(parts[:-1] if parts[-1] == "README" else parts)
+        if name in names.values() or name.startswith("_"):
+            return fail(f"two pages would be named {name}" if name in names.values() else f"{rel} cannot be a page: its name starts with _")
+        names[path] = name
+
+    for old in dest.glob("*.md"):
+        old.unlink()
+    for path, name in names.items():
+        text = rewrite(path.read_text(encoding="utf-8"), path, docs, names, base)
+        (dest / f"{name}.md").write_text(text, encoding="utf-8")
+
+    side = ["[Home](Home)", ""]
+    top = [p for p in names if p.parent == docs and names[p] != "Home"]
+    side += [f"- [{title(p)}]({names[p]})" for p in sorted(top)]
+    for folder in sorted({p.relative_to(docs).parts[0] for p in names if p.parent != docs}):
+        heading = "Change records" if folder == "changes" else folder.replace("-", " ").capitalize()
+        side += ["", f"**{heading}**", ""]
+        pages = [p for p in names if p.relative_to(docs).parts[0] == folder and p.parent != docs]
+        side += [f"- [{title(p)}]({names[p]})" for p in sorted(pages, reverse=True)]
+    (dest / "_Sidebar.md").write_text("\n".join(side) + "\n", encoding="utf-8")
+    (dest / "_Footer.md").write_text(
+        f"Generated from [`{docs.name}/`]({base}/tree/main/{docs.name}) by `bin/docs-wiki`. "
+        "Edit the files there: an edit made here is lost at the next run.\n", encoding="utf-8")
+    print(f"docs-wiki: {len(names)} pages")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
