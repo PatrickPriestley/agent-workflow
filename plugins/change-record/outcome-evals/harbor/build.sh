@@ -4,7 +4,9 @@
 #   DEST/naive   the same tasks, whose solution is the naive patch
 #   DEST/skill   the change skill as one self-contained folder, for harbor run --skill
 #   DEST/rules   the rules every agent loads, for an arm that has them and no skill
-# Prompts, checks and patches are copied as they are. Needs bash, git and python3.
+# Each task.toml says what the task is, from the task's line in meta.tsv (tab-separated: task,
+# category, difficulty, keywords, description, why it is as hard as it is; HARBOR_META names another
+# file, for the tests). A task with no line is an error. Prompts, checks and patches are copied as they are. Needs bash, git and python3.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "usage: build.sh DEST" >&2; exit 2; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,6 +19,12 @@ base='python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da5
 for dir in "$evals"/tasks/*/ "$here"/tasks/*/; do
   task="$(basename "$dir")"; out="$dest/tasks/$task"; checks="$evals/checks/$task"
   [ -d "$checks" ] || checks="$dir/checks"
+  line="$(awk -F '\t' -v t="$task" '$1 == t' "${HARBOR_META:-$here/meta.tsv}")"
+  [ -n "$line" ] || { echo "build: harbor/meta.tsv has no line for $task" >&2; exit 2; }
+  IFS=$'\t' read -r _ category difficulty keywords description why <<< "$line"
+  case "$line" in *'"'*|*'\'*) why="" ;; esac
+  [ -n "$why" ] || { echo "build: the line for $task in harbor/meta.tsv needs five fields and no quote or backslash" >&2; exit 2; }
+  keywords="\"$(printf '%s' "$keywords" | sed 's/, */", "/g')\""
   mkdir -p "$out/environment/repo" "$out/tests/checks/$task" "$out/solution"
   cp "$dir/prompt.md" "$out/instruction.md"
   if [ -d "$dir/repo" ]; then cp -R "$dir/repo/." "$out/environment/repo/"
@@ -36,6 +44,14 @@ artifacts = [{ source = "/app", exclude = ["__pycache__"] }]
 
 [task]
 name = "outcome/$task"
+description = "$description"
+authors = [{ name = "Patrick Priestley" }]
+keywords = [$keywords]
+
+[metadata]
+category = "$category"
+difficulty = "$difficulty"
+difficulty_explanation = "$why"
 
 [agent]
 timeout_sec = 1200.0
@@ -46,6 +62,7 @@ timeout_sec = 120.0
 environment_mode = "separate"
 
 [environment]
+build_timeout_sec = 600.0
 network_mode = "public"
 TOML
 

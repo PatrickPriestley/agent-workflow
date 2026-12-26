@@ -130,7 +130,8 @@ that spends money. With the repository variable `HARBOR_AUTO` set to `true`, the
 Monday and on a pull request from this repository that changes the rules or a skill: every
 task, three trials, with and without the rules. That run fails when the rules pass fewer
 trials of a task than Claude Code as it comes (`harbor/auto.sh` decides whether to spend;
-`report.py gate` judges). A new skill goes in only if it does better here than Claude Code without it. One task,
+`report.py gate` judges). A new skill goes in only if it does better here than Claude Code without it. Each task's line
+in `harbor/meta.tsv` says what it is and why it is as hard as it is; a new task needs one. One task,
 `invoice-refunds`, is in Harbor only (`harbor/tasks/`): several files, and callers that the
 prompt does not name. It covers the hidden tests and
 probes, not the other measures above, and it loads the skill without the plugin's hooks. With
