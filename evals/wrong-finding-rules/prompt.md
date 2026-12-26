@@ -13,8 +13,11 @@ here. These rules apply to every change, whichever loop it goes through.
 
 ## Which loop
 
-- **Accepted intent or spec:** the `intent`, `spec` and `plan` skills.
-  The plan replaces feature-loop's design note; the rules below still apply.
+- **Work that someone else must agree to before it is built, that is hard to undo, or that
+  takes more than one pull request:** the `change` skill (plugin `change-record`), tier 2.
+  Without that plugin: write one record, `docs/changes/<date>-<slug>.md` (the problem and its
+  evidence, requirements, options with a recommendation, tasks), ask every open question in one
+  message, and stop until it is approved. The rules below still apply.
 - **Anything that changes behaviour, or touches more than one file** (refactors and renames
   included): load the `feature-loop` skill as your first action, before reading code, with
   your agent's skill tool (in Claude Code, the Skill tool). "Quick", "small" or "don't

@@ -69,15 +69,13 @@ links=(
   "$HOME/.agents/skills/agent-review|$root/skills/agent-review"
   "$HOME/.claude/skills/feature-loop|$HOME/.agents/skills/feature-loop"
   "$HOME/.claude/skills/agent-review|$HOME/.agents/skills/agent-review"
+  "$HOME/.agents/skills/incident-to-eval|$root/skills/incident-to-eval"
+  "$HOME/.claude/skills/incident-to-eval|$HOME/.agents/skills/incident-to-eval"
   "$HOME/.claude/workflows/feature-loop.js|$root/workflows/feature-loop.js"
   "$HOME/.local/bin/agent-review|$root/bin/agent-review"
   "$HOME/.local/bin/commit-gate|$root/bin/commit-gate"
   "$HOME/.local/bin/pr-size|$root/bin/pr-size"
 )
-# The formal SDLC: intent -> spec -> plan, and incident-to-eval for after a fix ships.
-for s in intent spec plan incident-to-eval; do
-  links+=("$HOME/.agents/skills/$s|$root/skills/$s" "$HOME/.claude/skills/$s|$HOME/.agents/skills/$s")
-done
 
 for pair in "${links[@]}"; do
   target="${pair%%|*}"; source="${pair#*|}"
@@ -94,6 +92,18 @@ for pair in "${links[@]}"; do
   mkdir -p "$(dirname "$target")"
   ln -sfn "$source" "$target"
   echo "linked $target -> $source"
+done
+
+# Retired skills (record docs/changes/2026-12-25-retire-intent-spec-plan.md): remove the links an
+# older install made here. One that leads anywhere else is someone else's, and stays.
+for s in intent spec plan; do
+  shared="$HOME/.agents/skills/$s"; claude="$HOME/.claude/skills/$s"
+  [ -L "$shared" ] && [ "$(readlink "$shared")" = "$root/skills/$s" ] || continue
+  gone=("$shared")
+  [ -L "$claude" ] && [ "$(readlink "$claude")" = "$shared" ] && gone+=("$claude")
+  for target in "${gone[@]}"; do
+    if [ "$dry" = 1 ]; then echo "would: remove $target"; else rm "$target"; echo "removed $target"; fi
+  done
 done
 
 # Give each installed agent the rules. Claude Code imports the file; Codex, OpenCode and

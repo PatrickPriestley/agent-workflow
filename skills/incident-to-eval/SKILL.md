@@ -8,8 +8,8 @@ suite. The eval tests the **agent's configuration** (the agent instructions file
 hooks): given the same task again, does the agent avoid the mistake? The runner can drive
 Claude Code, Codex or Gemini CLI, so a case can show the configuration holds for each.
 
-Inputs: an incident or ticket id, and the change that fixed it (`change_id`, or a commit
-sha). The case is keyed on `change_id`; the README records the incident id.
+Inputs: an incident or ticket id, and the change that fixed it (`change_id`, which is
+the id of its change record, or a commit sha). The case is keyed on `change_id`; the README records the incident id.
 
 ## Layout
 

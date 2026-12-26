@@ -54,7 +54,7 @@ it "the Claude agent workflows were all found (ci-diagnose, ci-fix, property-sco
 
 # Claude Code matches "bash bin/:*" only against "bash bin/" and a space, never
 # "bash bin/x.test.sh" (run 45173430477), so every test file must be listed exactly.
-tests="$(cd "$root" && git ls-files '*.test.sh' 'skills/plan/scripts/test-*.sh' 'plugins/change-record/outcome-evals/checks/selftest.sh' | sed 's/^/bash /'; cd "$root" && git ls-files '*.test.cjs' '*.test.js' '*.test.mjs' | sed 's/^/node --test /')"
+tests="$(cd "$root" && git ls-files '*.test.sh' 'plugins/change-record/outcome-evals/checks/selftest.sh' | sed 's/^/bash /'; cd "$root" && git ls-files '*.test.cjs' '*.test.js' '*.test.mjs' | sed 's/^/node --test /')"
 it "the test-file list is not empty, so the checks below can fail"
 [ "$(printf '%s\n' "$tests" | grep -c .)" -ge 2 ] && ok || bad "found no test files"
 lists() {  # WORKFLOW PREFIX: every test file has its exact entry in the lock
