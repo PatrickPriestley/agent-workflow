@@ -16,8 +16,16 @@ test('everyday work loads no skill: feature-loop is retired, and the rules stand
  for(const gone of ['skills/feature-loop','workflows/feature-loop.js']) assert.ok(!fs.existsSync(path.join(root,gone)),gone);
  for(const page of ['AGENT-WORKFLOW.md','README.md','bin/pr-size']) assert.doesNotMatch(read(page),/`(skills\/)?feature-loop`|see feature-loop/,page);
  const rules=flat('AGENT-WORKFLOW.md');
- assert.ok(rules.split(' ').length<=400,`${rules.split(' ').length} words`);
+ assert.ok(rules.split(' ').length<=480,`${rules.split(' ').length} words`);
  for(const need of [/README/,/verified against the real system/,/fail on an assertion/,/money, security or data/,/Commit first/,/Ask first/,/Conventional Commits/]) assert.match(rules,need);
+});
+test('the chain is three linked files, written by the skills a developer already has',()=>{
+ const rules=flat('AGENT-WORKFLOW.md');
+ for(const need of [/## The chain: intent, spec, plan/,/docs\/intent\//,/docs\/specs\//,/docs\/plans\//,/`Intent: <path>`/,/`Spec: <path>`/,/`Plan: <path>`/,/skills you already use/,/before any code/]) assert.match(rules,need);
+ assert.ok(!fs.existsSync(path.join(root,'skills/intent'))&&!fs.existsSync(path.join(root,'skills/spec')),'no skill of this repository writes them');
+ const readme=flat('README.md');
+ for(const need of [/## The chain: intent, spec, plan/,/the-ai-native-sdlc-playbook/,/`brainstorming`/,/`writing-plans`/,/pstack/,/[Pp]lan mode/,/`change` skill/]) assert.match(readme,need);
+ assert.equal(JSON.parse(read('.claude/settings.json')).plansDirectory,'docs/plans');
 });
 test('change is for risky work, and says so where an agent chooses a skill',()=>{
  const head=read('plugins/change-record/skills/change/SKILL.md').split('---')[1];
