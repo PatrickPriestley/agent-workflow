@@ -17,6 +17,26 @@ test('intent, spec and plan are retired, and the rules name what replaces them',
  for(const page of ['AGENT-WORKFLOW.md','README.md']) assert.doesNotMatch(read(page),/`(skills\/)?(intent|spec|plan)`/,page);
  assert.match(read('AGENT-WORKFLOW.md'),/the `change` skill/);
 });
+const flat=p=>read(p).replace(/\s+/g,' ');
+test('feature-loop is short, and keeps what a run showed it needs',()=>{
+ const skill=flat('skills/feature-loop/SKILL.md');
+ assert.ok(skill.split(' ').length<=560,`${skill.split(' ').length} words`);
+ for(const need of [/README/,/must fail/,/Commit first/,/as its user would/,/## Stop and ask only when/]) assert.match(skill,need);
+});
+test('change stops for what cannot be undone or would break others, and says the same everywhere',()=>{
+ const plugin='plugins/change-record/';
+ const tables=['templates/docs-changes/README.md','skills/change/evals/files/repo/docs/changes/README.md','skills/change/evals/files/repo-red-first-workflow/docs/changes/README.md'].map(p=>plugin+p);
+ for(const page of tables) assert.equal(read(page),read('docs/changes/README.md'),page);
+ for(const page of ['docs/changes/README.md',plugin+'skills/change/references/tiers.md']) {
+  const rows=read(page).split('\n');
+  assert.match(rows.find(r=>/money/.test(r)),/no tier by itself/,page);
+  assert.match(rows.find(r=>/another team/.test(r)),/Would it break/,page);
+  assert.match(rows.find(r=>/git revert/.test(r)),/if no, tier 2/,page);
+ }
+ for(const page of ['skills/change/SKILL.md','skills/change/references/tier-2.md']) assert.doesNotMatch(flat(plugin+page),/touches auth, money/,page);
+ assert.match(flat(plugin+'skills/change/SKILL.md'),/A question you can answer with a recommendation is not a stop/);
+ assert.match(flat(plugin+'skills/change/SKILL.md'),/Commit first/);
+});
 for(const variant of ['rules','explicit']) test(`wrong-finding-${variant} has fair context and the original outcome graders`,()=>{
  const dir=`evals/wrong-finding-${variant}`;
  assert.ok(fs.existsSync(path.join(root,dir,'case.yaml')), 'variant case exists');
