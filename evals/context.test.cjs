@@ -12,6 +12,11 @@ test('optional workflow has a distinct runtime identity from the feature-loop sk
  assert.match(read('skills/feature-loop/SKILL.md'), /`execute-feature-plan` workflow/);
  assert.doesNotMatch(read('skills/feature-loop/SKILL.md'), /`feature-loop` workflow/);
 });
+test('intent, spec and plan are retired, and the rules name what replaces them',()=>{
+ for(const skill of ['intent','spec','plan']) assert.ok(!fs.existsSync(path.join(root,'skills',skill)),skill);
+ for(const page of ['AGENT-WORKFLOW.md','README.md']) assert.doesNotMatch(read(page),/`(skills\/)?(intent|spec|plan)`/,page);
+ assert.match(read('AGENT-WORKFLOW.md'),/the `change` skill/);
+});
 for(const variant of ['rules','explicit']) test(`wrong-finding-${variant} has fair context and the original outcome graders`,()=>{
  const dir=`evals/wrong-finding-${variant}`;
  assert.ok(fs.existsSync(path.join(root,dir,'case.yaml')), 'variant case exists');

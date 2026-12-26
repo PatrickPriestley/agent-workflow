@@ -27,10 +27,8 @@ assert_link "$H/.claude/workflows/feature-loop.js" "$here/workflows/feature-loop
 assert_link "$H/.local/bin/agent-review" "$here/bin/agent-review"
 assert_link "$H/.local/bin/commit-gate" "$here/bin/commit-gate"
 assert_link "$H/.local/bin/pr-size" "$here/bin/pr-size"
-for sk in intent spec plan incident-to-eval; do
-  assert_link "$H/.agents/skills/$sk" "$here/skills/$sk"
-  assert_link "$H/.claude/skills/$sk" "$H/.agents/skills/$sk"
-done
+assert_link "$H/.agents/skills/incident-to-eval" "$here/skills/incident-to-eval"
+assert_link "$H/.claude/skills/incident-to-eval" "$H/.agents/skills/incident-to-eval"
 it "without --wire, agent config files are left alone"
 [ ! -e "$H/.claude/CLAUDE.md" ] && ok || bad "CLAUDE.md was written without --wire"
 it "fresh install does not create or edit Claude settings"
@@ -40,6 +38,25 @@ it "second run is idempotent"
 out=$(run "$H" 2>&1); rc=$?
 assert_eq 0 "$rc"
 printf '%s' "$out" | grep -q "^linked" && bad "second run relinked: $out" || ok
+
+it "removes the links an older install made to the retired skills, and says so"
+H=$(fresh_home retired)
+mkdir -p "$H/.agents/skills" "$H/.claude/skills" "$H/other/spec"
+for sk in intent plan; do
+  ln -s "$here/skills/$sk" "$H/.agents/skills/$sk"; ln -s "$H/.agents/skills/$sk" "$H/.claude/skills/$sk"
+done
+ln -s "$H/other/spec" "$H/.agents/skills/spec"; ln -s "$H/.agents/skills/spec" "$H/.claude/skills/spec"
+out=$(run "$H" --dry-run 2>&1)
+printf '%s' "$out" | grep -qF "would: remove $H/.agents/skills/plan" && [ -L "$H/.agents/skills/plan" ] && ok || bad "dry run: $out"
+out=$(run "$H" 2>&1); rc=$?
+assert_eq 0 "$rc"
+for sk in intent plan; do
+  [ ! -L "$H/.agents/skills/$sk" ] && [ ! -L "$H/.claude/skills/$sk" ] && ok || bad "$sk is still linked"
+done
+printf '%s' "$out" | grep -qF "removed $H/.agents/skills/plan" && ok || bad "not reported: $out"
+it "leaves a skill of the same name that came from somewhere else"
+assert_link "$H/.agents/skills/spec" "$H/other/spec"
+assert_link "$H/.claude/skills/spec" "$H/.agents/skills/spec"
 
 it "refuses to overwrite a differing file, before changing anything"
 H=$(fresh_home conflict)
