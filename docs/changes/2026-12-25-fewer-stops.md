@@ -50,6 +50,21 @@ request to a pull request.
   passes as often as without them, in less than one and a half times the time. If they miss it,
   they are cut further before this is merged.
 
+- Added 2026-12-26, after "The original intent was to get close to anthropics AI first playbook"
+  and "Is it possible to lean on whatever skills developers already use": the rules keep the
+  playbook's chain (intent, spec, plan) as three committed files that name each other, and say
+  nothing about how they are written. The README maps each file to plan mode, superpowers and
+  pstack. `.claude/settings.json` sets `plansDirectory` so plan mode saves into `docs/plans`.
+  The word limit on the rules rises from 400 to 480.
+- Exact source for that mapping: superpowers 7.1.0 at `522986d` (`brainstorming` commits a
+  design and stops for approval; `writing-plans` plans carry a `Spec:` line; both let user
+  preferences set the folder), pstack at `cursor/plugins` `3f7f415` ("pstack has no planning
+  skill"), and Claude Code's settings reference for `plansDirectory`. Assumed, not tried: that
+  superpowers follows the folders named in the rules, and that the rules with the chain cost
+  no more time than the 32 seconds measured without it (run 51949689252).
+- Not the playbook's wording: a routine change needs only the plan, and intent and spec are
+  agreed before code only when someone else must agree or the change cannot be undone.
+
 ## Tasks
 
 1. The rules, the two skills, `record-check`, `install.sh`, the README and the Harbor arms. Tests:

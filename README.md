@@ -14,20 +14,29 @@ commands that make them hold:
   whether to split it. `agent-review` and CI warn above its stop limit.
 - `skills/incident-to-eval`: turns a fixed production failure into a permanent regression case.
 
-## Risky work
+## The chain: intent, spec, plan
 
-Most features, fixes and refactors need no skill. Write one change record first (the `change`
-skill, in the `change-record` plugin below) when any of these holds:
+The rules follow Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook):
+each stage commits a file that the next stage reads. This repository ships no skill for writing
+them. `AGENT-WORKFLOW.md` says where the files go, how each names the one before, and who
+accepts it. Write them with what you already use:
 
-- The change cannot be undone with `git revert`: a data migration, a published API.
-- It would break something another team relies on.
-- Someone else has to agree before code exists.
-- It takes more than one pull request.
+| File | Claude Code alone | [superpowers](https://github.com/obra/superpowers) | [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
+|---|---|---|---|
+| Intent, `docs/intent/` | Talk it through, then have it written down | The opening questions of `brainstorming` | `/reframe` or `/sharpen`, to find the words |
+| Spec, `docs/specs/` | Ask for one | `brainstorming`: writes and commits a design, and stops for approval | `/architect` for the shape; `/arena` and `/interrogate` to attack it |
+| Plan, `docs/plans/` | Plan mode | `writing-plans`, whose plans already name their spec | Plan mode, or `/poteto-mode` for a plan in phases |
 
-The record holds the problem and its evidence, the requirements, the options with a
-recommendation, and the tasks. All open questions are asked in one message, and it is approved
-once, before code. For a known problem whose fix needs approval, have a different model attack
-the options first: `agent-review plan docs/changes/<id>.md`.
+- **Plan mode** in Claude Code saves here because `.claude/settings.json` sets `plansDirectory`
+  to `docs/plans`. Copy that line into a repository of your own.
+- **superpowers** saves to `docs/superpowers/` unless told otherwise; the rules file is where it
+  is told. This has been read in its skills (7.1.0), not yet tried in a session.
+- **pstack** has no planning skill and says so; it relies on plan mode.
+- **The `change` skill** (plugin `change-record`, below) keeps all three in one record. Use it
+  where a repository's CI already checks records.
+
+A routine change needs only the plan. Intent and spec are agreed before code, in one pull
+request, only when someone else has to agree or the change cannot be undone.
 
 A feature-loop skill used to cover everyday work. On the task it was measured on, Claude Code
 scored as well without it, in less than half the time, so it is gone (record

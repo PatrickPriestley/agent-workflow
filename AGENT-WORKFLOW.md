@@ -1,8 +1,7 @@
 # Working rules
 
 Agent-agnostic. Canonical copy: `~/AGENT-WORKFLOW.md`. Other agents' config files point
-here. They apply to every change. There is no process to load first: read, build, test, and
-open the pull request.
+here. They apply to every change.
 
 1. **Read first.** The README and any stated conventions, then the code you will change and
    everything that uses it. What you build follows them.
@@ -23,10 +22,23 @@ open the pull request.
    attribution: no `Co-Authored-By`, `Claude-Session` or "Generated with" lines, in messages
    or in files. `commit-gate enable` enforces both in a repository.
 
-## Risky work
+## The chain: intent, spec, plan
 
-A change that cannot be undone with `git revert`, would break something another team relies on,
-needs someone else's agreement, or takes more than one pull request gets one written record,
-approved before any code: the `change` skill (plugin `change-record`). Without that plugin,
-write `docs/changes/<date>-<slug>.md` (the problem, requirements, options with a recommendation,
-tasks), ask every open question in one message, and stop until it is approved.
+Work beyond a routine change leaves three committed files, each naming the one before. Write
+them with the skills you already use (plan mode, superpowers, pstack; the README maps them).
+This file only says where they go and who accepts them.
+
+- **Intent,** `docs/intent/<date>-<slug>.md`: what is wanted, why, and the constraints, in the
+  requester's words. Half a page. The requester accepts it.
+- **Spec,** `docs/specs/<date>-<slug>.md`: requirements and design, with an `Intent: <path>`
+  line. Whoever owns the outcome accepts it.
+- **Plan,** `docs/plans/<date>-<slug>.md`: the tasks, each with its test, with a `Spec: <path>`
+  line. The engineer accepts it; a tech lead does for risky work.
+
+The pull request says `Plan: <path>`. A routine change needs only the plan, from your agent's
+plan mode, committed with the code. A change with no behaviour change needs none. All three may
+ride in the code's pull request, unless someone else must agree or the change cannot be undone
+with `git revert`: then intent and spec merge first, in one pull request, before any code.
+
+Where CI checks change records (plugin `change-record`), one record from the `change` skill
+counts as all three.
