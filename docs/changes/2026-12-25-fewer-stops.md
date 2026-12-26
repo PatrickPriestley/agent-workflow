@@ -56,3 +56,15 @@ pull request without waiting for its owner, and `feature-loop` asks only for wha
 
 ## Outcome
 
+Actions run 51887699356, at `965e61f`, `invoice-refunds`, Sonnet 5.5, five tries an arm:
+
+| Arm | Every check passes | Seconds, mean | Cost of a try |
+|---|---|---|---|
+| no skill | 5 of 5 | 24 | 4.5 cents |
+| `change` | 5 of 5 | 49 | 9.1 cents |
+| `feature-loop` | 5 of 5 | 60 | 8.8 cents |
+
+- `change` meets its bar: it wrote the code in every try.
+- `feature-loop` misses its bar: 60 seconds, and the bar was less than 58. The 58 was one try,
+  and a try now costs less than the 12.2 cents of that one, but the bar was set before the run.
+- Every arm passes everything, so this task cannot show whether a skill makes the code better.
