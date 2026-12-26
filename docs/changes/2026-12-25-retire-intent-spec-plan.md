@@ -1,7 +1,7 @@
 ---
 id: 2026-12-25-retire-intent-spec-plan
 tier: 1
-status: open
+status: done
 requester: Patrick Priestley, in chat on 2026-12-25 ("Yes" to a draft PR retiring intent, spec and plan)
 approvers: []
 ---
@@ -48,3 +48,20 @@ and one approval, not three documents, two interviews and three pull requests be
 
 ## Outcome
 
+```
+$ ./install.sh --dev      # over an install made by main
+removed ~/.agents/skills/intent
+removed ~/.claude/skills/intent
+removed ~/.agents/skills/spec
+removed ~/.claude/skills/spec
+removed ~/.agents/skills/plan
+removed ~/.claude/skills/plan
+```
+
+No broken link was left. The lock files were compiled with `gh aw` v1.2.2 on an Actions runner,
+and only the lines that list the removed tests, and the source hashes, are taken (as in record
+2026-12-25-allowlists-docs-index).
+
+What is lost: `spec` searched for policy skills (`policy: true`) and said which areas went
+unchecked. The `change` skill asks for conflicts with a policy, and does not search for them.
+The hooks that stopped an edit to a red test are gone from here; `herdlc` has its copy.
