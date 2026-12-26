@@ -424,6 +424,21 @@ it "what the agent's image is built from holds the scaffold and none of the chec
 assert_eq "5 0" "$(find "$HT"/tasks/*/environment -name greet.py 2>/dev/null | wc -l | tr -d ' ') $(find "$HT"/tasks/*/environment 2>/dev/null | grep -cE 'acceptance|probes|patch|score')"
 it "the checks run in a container of their own"
 assert_eq 6 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^environment_mode = "separate"')"
+it "every task says what it is: a description, an author, keywords, a category and why it is as hard as it is"
+toml="$(cat "$HT/tasks/invoice-refunds/task.toml" 2>/dev/null)"
+has "$toml" 'description = "Add a refund command to a small invoicing tool of several files'; has "$toml" 'authors = [{ name = "Patrick Priestley" }]'
+has "$toml" 'keywords = ["python", "cli", "money", "multi-file"]'; has "$toml" 'category = "feature"'; has "$toml" 'difficulty = "medium"'; has "$toml" 'difficulty_explanation = "'
+assert_eq "6 6 6 6" "$(for k in description keywords category difficulty_explanation; do cat "$HT"/tasks/*/task.toml | grep -c "^$k = "; done | tr '\n' ' ' | sed 's/ $//')"
+it "what it says is where Harbor reads it: the description in [task], the rest in [metadata]"
+assert_eq "task metadata" "$(printf '%s\n' "$toml" | awk '/^\[/{s=$0} /^description = /{d=s} /^category = /{c=s} END{gsub(/[][]/,"",d); gsub(/[][]/,"",c); print d, c}')"
+it "every task gives the image ten minutes to build"
+assert_eq 6 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^build_timeout_sec = 600.0')"
+it "a task with no line in meta.tsv, or a line that would break the file, is not built"
+grep -v '^repeat	' "$H/meta.tsv" > "$TMPROOT/meta1.tsv"
+out="$(HARBOR_META="$TMPROOT/meta1.tsv" bash "$H/build.sh" "$TMPROOT/mb1" 2>&1)"; assert_eq 2 "$?"; has "$out" "build: harbor/meta.tsv has no line for repeat"
+sed 's/^repeat	feature/repeat	fea"ture/' "$H/meta.tsv" > "$TMPROOT/meta2.tsv"
+out="$(HARBOR_META="$TMPROOT/meta2.tsv" bash "$H/build.sh" "$TMPROOT/mb2" 2>&1)"; assert_eq 2 "$?"; has "$out" 'build: the line for repeat in harbor/meta.tsv needs five fields and no quote or backslash'
+
 it "the skill's copy names no plugin folder, holds the files it refers to, and none of its evals"
 assert_eq "0 0" "$(grep -rlF 'CLAUDE_PLUGIN_ROOT' "$HT/skill/change" 2>/dev/null | wc -l | tr -d ' ') $(find "$HT/skill" 2>/dev/null | grep -c '/evals')"
 [ -f "$HT/skill/change/SKILL.md" ] && [ -f "$HT/skill/change/RULES.md" ] && [ -f "$HT/skill/change/templates/docs-changes/TEMPLATE.md" ] && [ -f "$HT/skill/change/bin/record-review" ] && ok || bad "a file is missing"
