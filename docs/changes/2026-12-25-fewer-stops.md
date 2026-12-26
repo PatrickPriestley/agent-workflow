@@ -1,7 +1,7 @@
 ---
 id: 2026-12-25-fewer-stops
 tier: 1
-status: open
+status: done
 requester: Patrick Priestley, in chat on 2026-12-25 ("Yes" to one draft PR with both edits and one run of five tries an arm)
 approvers: []
 ---
@@ -78,3 +78,16 @@ and `feature-loop` takes less than 58 seconds.
 - `feature-loop` misses its bar: 60 seconds, and the bar was less than 58. The 58 was one try,
   and a try now costs less than the 12.2 cents of that one, but the bar was set before the run.
 - Every arm passes everything, so this task cannot show whether a skill makes the code better.
+
+Second run, the rules by themselves (Actions run 51949689252, at `0311d5c`), the same task, model and
+number of tries:
+
+| Arm | Every check passes | Seconds, mean | Cost of a try |
+|---|---|---|---|
+| Claude Code as it comes | 5 of 5 | 23 | 4.9 cents |
+| with the rules | 5 of 5 | 32 | 6.9 cents |
+
+- The rules meet their bar: 1.4 times the time, and the bar was less than 1.5.
+- They cost time and, on this task, win nothing that the checks can see. What they are kept for
+  is not measured here: asking before a merge, probing another system, the form of a commit.
+- Every arm passed this task in both runs. A harder one is needed to tell them apart.
