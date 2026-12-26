@@ -1,0 +1,30 @@
+name: tmp compile allowlists
+on:
+  push:
+    branches: [tmp-compile-allowlists]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh extension install github/gh-aw --pin v1.2.2
+          all="ci-fix verify ci-diagnose probe-plant"
+          for w in $all; do gh aw compile "$w"; done
+          echo "UNCHANGED-SOURCE DIFF: $(git status --porcelain | tr '\n' ' ')"
+          if [ -n "$(git status --porcelain)" ]; then git diff | head -40; fi
+          git checkout -q -- .; git clean -qfd
+          bin/agent-allowlists-sync
+          for w in $all; do gh aw compile "$w"; done
+          git status --porcelain
+          bash bin/agent-allowlists.test.sh | tail -1
+          git diff --binary > /tmp/p; sha256sum /tmp/p
+          echo PATCH-BEGIN; gzip -9c /tmp/p | base64 -w 120; echo PATCH-END
