@@ -22,11 +22,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS minutes are free for a public repository and about ten times a Linux minute for a
-        # private one (record docs/changes/2026-11-14-ci-macos-cost.md). So a pull request to a
-        # private repository runs on Linux alone; a push to main, a run started by hand and
-        # anything on a public repository run on both.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest"]') }}
+        # A pull request runs on Linux alone: macOS runners were not acquired on four pull
+        # requests in two days, and each wait held a merge (docs/plans/2026-12-26-macos-after-merge.md;
+        # for a private repository, cost: docs/changes/2026-11-14-ci-macos-cost.md). A push to
+        # main and a run started by hand run on both.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -116,11 +116,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS minutes are free for a public repository and about ten times a Linux minute for a
-        # private one (record docs/changes/2026-11-14-ci-macos-cost.md). So a pull request to a
-        # private repository runs on Linux alone; a push to main, a run started by hand and
-        # anything on a public repository run on both.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest"]') }}
+        # A pull request runs on Linux alone: macOS runners were not acquired on four pull
+        # requests in two days, and each wait held a merge (docs/plans/2026-12-26-macos-after-merge.md;
+        # for a private repository, cost: docs/changes/2026-11-14-ci-macos-cost.md). A push to
+        # main and a run started by hand run on both.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

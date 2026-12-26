@@ -14,10 +14,11 @@ has() { printf '%s' "$1" | grep -qF -- "$2" && ok || bad "missing [$2]"; }
 
 wf="$root/.github/workflows/test.yml"
 w="$(grep -v '^ *#' "$wf" 2>/dev/null)"
-# Linux alone on a pull request to a private repository; Linux and macOS on everything else.
-OS="os: \${{ fromJSON(github.event_name == 'pull_request' && github.event.repository.private && '[\"ubuntu-latest\"]' || '[\"ubuntu-latest\",\"macos-latest\"]') }}"
+# Linux alone on a pull request; Linux and macOS on a push to main and a run started by hand
+# (plan docs/plans/2026-12-26-macos-after-merge.md).
+OS="os: \${{ fromJSON(github.event_name == 'pull_request' && '[\"ubuntu-latest\"]' || '[\"ubuntu-latest\",\"macos-latest\"]') }}"
 
-it "the test and change-record jobs take their runners from one expression: macOS is left out of a pull request only where the repository is private"
+it "the test and change-record jobs take their runners from one expression: macOS is left out of every pull request"
 assert_eq 2 "$(printf '%s\n' "$w" | grep -cF -- "$OS")"
 it "no job names macOS in any other way, so none runs there whatever the event"
 assert_eq 2 "$(printf '%s\n' "$w" | grep -c 'macos')"
