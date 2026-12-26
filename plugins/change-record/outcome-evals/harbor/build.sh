@@ -6,7 +6,9 @@
 #   DEST/rules   the rules every agent loads, for an arm that has them and no skill
 # Each task.toml says what the task is, from the task's line in meta.tsv (tab-separated: task,
 # category, difficulty, keywords, description, why it is as hard as it is; HARBOR_META names another
-# file, for the tests). A task with no line is an error. Prompts, checks and patches are copied as they are. Needs bash, git and python3.
+# file, for the tests). A task with no line is an error. Checks and patches are copied as they are. So is a
+# prompt, less the sentence of the five older tasks that names a change record: the November
+# harness (run.py) needs it, and everyday work has needed no record since 2026-12-25. Needs bash, git and python3.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "usage: build.sh DEST" >&2; exit 2; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,7 +28,7 @@ for dir in "$evals"/tasks/*/ "$here"/tasks/*/; do
   [ -n "$why" ] || { echo "build: the line for $task in harbor/meta.tsv needs five fields and no quote or backslash" >&2; exit 2; }
   keywords="\"$(printf '%s' "$keywords" | sed 's/, */", "/g')\""
   mkdir -p "$out/environment/repo" "$out/tests/checks/$task" "$out/solution"
-  cp "$dir/prompt.md" "$out/instruction.md"
+  sed 's/Use the change record id `[^`]*`, that is `[^`]*`\. //' "$dir/prompt.md" > "$out/instruction.md"
   if [ -d "$dir/repo" ]; then cp -R "$dir/repo/." "$out/environment/repo/"
   else (cd "$out/environment/repo" && bash "$dir/scaffold.sh" > /dev/null && rm -rf .git); fi
   find "$out/environment/repo" -name __pycache__ -prune -exec rm -rf {} +
