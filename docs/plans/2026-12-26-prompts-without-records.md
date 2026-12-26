@@ -29,4 +29,21 @@ of the five older prompts that tell the agent to use a change record id.
 
 - The suite passes; `harbor lint` passes on the six built tasks.
 - The controls on the pull request.
-- Not shown without a paid run: what the change does to pass rate, time and cost.
+- Verified (Actions runs 51987494748 on main and 51987497139 on this branch, six tasks, Sonnet
+  5.5, three trials a task and arm, $3.30 in all):
+
+  | | Claude Code as it comes | With the rules |
+  |---|---|---|
+  | With the sentence: all checks pass | 12 of 18 | 11 of 18 |
+  | With the sentence: probes, mean | 1.00 | 1.00 |
+  | Without it: all checks pass | 6 of 18 | 10 of 18 |
+  | Without it: probes, mean | 0.62 | 1.00 |
+  | Without it: seconds on the five older tasks | 10 | 19 |
+
+  Without the sentence, Claude Code as it comes is about twice as fast on the five older tasks
+  and leaves out the refusals (a list of commas only, a file that is not there, a negative
+  count). With the rules every probe still passes. So the sentence was doing part of the
+  rules' work for the arm that is meant to have none.
+- In both runs and both arms, 3 of 3: `defect-whitespace` fails on a name of spaces only, and
+  `names-file` on a byte order mark. Those two tasks cannot tell the arms apart today.
+- Three trials are few: `names-csv` with the rules went from 2 of 3 to 1 of 3, on one check.
