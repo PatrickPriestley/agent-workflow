@@ -9,7 +9,7 @@ It is the design in `docs/design/2026-11-07-one-record-sdlc.md` made concrete:
   Tasks the ticket breakdown: one file, next to the code, as long as the change needs.
 - **A tier by risk**, from a six-question checklist, not by how many files change. Tier 0
   (no behaviour change) needs no record. Tier 1 (the requester decides, one PR, reverts
-  cleanly) has no human gate before code. Tier 2 (hard to undo, crosses a boundary, needs
+  cleanly) has no human gate before code. Tier 2 (hard to undo, would break others, needs
   agreement, more than one PR) has exactly one: the record is approved before code.
 - **Evidence CI can check**, instead of sentences in a PR body:
   - `bin/red-check`: every test file a PR adds or changes must fail on the base commit.

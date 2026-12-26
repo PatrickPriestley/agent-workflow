@@ -1,8 +1,7 @@
 # Tier 2: agreed before code
 
-A tier 2 change needs someone other than the requester to agree, is hard to undo, crosses a
-team or system boundary, touches auth, money, personal data or infrastructure, or takes more
-than one PR. It has exactly one human gate: the record is approved on the default branch
+A tier 2 change needs someone other than the requester to agree, is hard to undo, would break
+something another team or system relies on, or takes more than one PR. It has exactly one human gate: the record is approved on the default branch
 before any code is built. Be plain about what this is: Problem and Requirements are a PRD,
 Decisions and Probed facts are a design document. The difference is that they live in one
 file next to the code and are only as long as the change needs.

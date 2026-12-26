@@ -11,10 +11,13 @@ repository may run `record-check` in CI to enforce it.
 |---|---|
 | Does it change behaviour anyone can observe? | at least tier 1 |
 | Can it be undone with `git revert` alone? | if no, tier 2 |
-| Does another team, system or external consumer depend on what changes? | tier 2 |
-| Does it touch authentication, money, personal data or infrastructure? | tier 2 |
+| Would it break something another team, system or external consumer relies on? | tier 2 |
+| Does it touch authentication, money, personal data or infrastructure? | no tier by itself; the PR says so |
 | Does anyone other than the requester need to agree before it is built? | tier 2 |
 | Will it take more than one pull request? | tier 2 |
+
+A repository that needs approval for more than this, by a compliance rule for example, adds its
+rows here, and they win.
 
 - **Tier 0:** no behaviour change. No record; the PR body says `Tier: 0`.
 - **Tier 1:** the requester decides, one PR, reverts cleanly. Record, build, PR. No gate

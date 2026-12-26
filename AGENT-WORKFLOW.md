@@ -31,7 +31,7 @@ here. These rules apply to every change, whichever loop it goes through.
 2. **Red before green.** Write the test first and see it fail on an assertion about the
    missing behaviour. A test that passes at once, or fails on an import or compile error,
    or asserts only that nothing happened, does not count yet.
-3. **Mutation-check the guards** the change adds or touches: break each `if`, early return
+3. **Mutation-check the guards** the change adds or touches: commit first, then break each `if`, early return
    and validation in turn, see a test fail, restore it at once. A survivor gets a test that
    fails without it; delete it only if no input can reach it, and say why in the commit.
 4. **Ask first** before merging into the main branch, releasing or deleting, unless the

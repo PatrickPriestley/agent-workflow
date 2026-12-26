@@ -3,8 +3,8 @@
 A lightweight development loop that any coding agent can follow (Claude Code, Codex,
 Cursor, Gemini), plus the two commands that make it hold:
 
-- `skills/feature-loop`: probe, short design note, build red before green, mutation-check,
-  check the size, push and open a PR. Stops only for merges, releases, deletions,
+- `skills/feature-loop`: read the conventions, probe, build red before green, mutation-check,
+  use it, push and open a PR. Stops only for merges, releases, deletions,
   impossible requests and real ambiguity.
 - `skills/agent-review` and `bin/agent-review`: an optional review by a different kind
   of agent, run headless and read-only (`codex exec`, `claude -p`, `cursor-agent -p`,
