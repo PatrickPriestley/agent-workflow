@@ -1,0 +1,53 @@
+name: docs wiki
+
+# A trial: the markdown under docs/ as pages of this repository's Wiki tab, beside the site
+# that docs-site.yml publishes (plan docs/plans/2026-12-26-wiki-sync.md). bin/docs-wiki writes
+# the pages; this pushes them to the wiki's own git repository. The pages in docs/ are the
+# source: an edit made in the wiki is lost at the next run.
+#
+# A wiki has no git repository until it has a page. Create one by hand once (the Wiki tab,
+# "Create the first page"); until then this fails and says so.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'bin/docs-wiki'
+      - '.github/workflows/docs-wiki.yml'
+  workflow_dispatch:
+
+# Writing to the wiki needs write access to the repository's contents, and nothing more.
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-wiki
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Clone the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git clone --quiet "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki"; then
+            echo "::error::The wiki could not be cloned. If it has no page yet, create the first one by hand in the Wiki tab, then run this again."
+            exit 1
+          fi
+      - name: Write the pages
+        run: python3 -B bin/docs-wiki docs "$RUNNER_TEMP/wiki" --repo "$GITHUB_REPOSITORY"
+      - name: Push what changed
+        working-directory: ${{ runner.temp }}/wiki
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "The wiki is already current."; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet -m "docs: sync from ${GITHUB_SHA}"
+          git push --quiet
+          echo "Pushed $(git rev-parse --short HEAD) to the wiki." >> "$GITHUB_STEP_SUMMARY"
