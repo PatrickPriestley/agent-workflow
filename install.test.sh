@@ -14,16 +14,13 @@ fresh_home() { h="$TMPROOT/$1"; mkdir -p "$h"; printf '%s' "$h"; }
 # default is tested at the end.
 run() { HOME="$1" bash "$here/install.sh" --dev "${@:2}"; }
 
-it "fresh install links the rules, skills, workflow and commands"
+it "fresh install links the rules, skills and commands"
 H=$(fresh_home fresh)
 out=$(run "$H" 2>&1); rc=$?
 assert_eq 0 "$rc"
 assert_link "$H/AGENT-WORKFLOW.md" "$here/AGENT-WORKFLOW.md"
-assert_link "$H/.agents/skills/feature-loop" "$here/skills/feature-loop"
-assert_link "$H/.claude/skills/feature-loop" "$H/.agents/skills/feature-loop"
 assert_link "$H/.agents/skills/agent-review" "$here/skills/agent-review"
 assert_link "$H/.claude/skills/agent-review" "$H/.agents/skills/agent-review"
-assert_link "$H/.claude/workflows/feature-loop.js" "$here/workflows/feature-loop.js"
 assert_link "$H/.local/bin/agent-review" "$here/bin/agent-review"
 assert_link "$H/.local/bin/commit-gate" "$here/bin/commit-gate"
 assert_link "$H/.local/bin/pr-size" "$here/bin/pr-size"
@@ -41,8 +38,9 @@ printf '%s' "$out" | grep -q "^linked" && bad "second run relinked: $out" || ok
 
 it "removes the links an older install made to the retired skills, and says so"
 H=$(fresh_home retired)
-mkdir -p "$H/.agents/skills" "$H/.claude/skills" "$H/other/spec"
-for sk in intent plan; do
+mkdir -p "$H/.agents/skills" "$H/.claude/skills" "$H/.claude/workflows" "$H/other/spec"
+ln -s "$here/workflows/feature-loop.js" "$H/.claude/workflows/feature-loop.js"
+for sk in intent plan feature-loop; do
   ln -s "$here/skills/$sk" "$H/.agents/skills/$sk"; ln -s "$H/.agents/skills/$sk" "$H/.claude/skills/$sk"
 done
 ln -s "$H/other/spec" "$H/.agents/skills/spec"; ln -s "$H/.agents/skills/spec" "$H/.claude/skills/spec"
@@ -50,7 +48,8 @@ out=$(run "$H" --dry-run 2>&1)
 printf '%s' "$out" | grep -qF "would: remove $H/.agents/skills/plan" && [ -L "$H/.agents/skills/plan" ] && ok || bad "dry run: $out"
 out=$(run "$H" 2>&1); rc=$?
 assert_eq 0 "$rc"
-for sk in intent plan; do
+[ ! -L "$H/.claude/workflows/feature-loop.js" ] && ok || bad "the workflow is still linked"
+for sk in intent plan feature-loop; do
   [ ! -L "$H/.agents/skills/$sk" ] && [ ! -L "$H/.claude/skills/$sk" ] && ok || bad "$sk is still linked"
 done
 printf '%s' "$out" | grep -qF "removed $H/.agents/skills/plan" && ok || bad "not reported: $out"
@@ -65,14 +64,14 @@ out=$(run "$H" 2>&1); rc=$?
 assert_eq 1 "$rc"
 assert_eq "my own rules" "$(cat "$H/AGENT-WORKFLOW.md")"
 printf '%s' "$out" | grep -q "AGENT-WORKFLOW.md" && ok || bad "error does not name the file: $out"
-[ ! -e "$H/.claude/workflows/feature-loop.js" ] && ok || bad "later links were created despite the refusal"
+[ ! -e "$H/.local/bin/pr-size" ] && ok || bad "later links were created despite the refusal"
 
 it "refuses to replace a real folder"
 H=$(fresh_home folder)
-mkdir -p "$H/.claude/skills/feature-loop"
+mkdir -p "$H/.claude/skills/agent-review"
 out=$(run "$H" 2>&1); rc=$?
 assert_eq 1 "$rc"
-[ -d "$H/.claude/skills/feature-loop" ] && [ ! -L "$H/.claude/skills/feature-loop" ] && ok || bad "folder was replaced"
+[ -d "$H/.claude/skills/agent-review" ] && [ ! -L "$H/.claude/skills/agent-review" ] && ok || bad "folder was replaced"
 
 it "replaces an identical file with a link"
 H=$(fresh_home identical)
@@ -83,9 +82,9 @@ assert_link "$H/AGENT-WORKFLOW.md" "$here/AGENT-WORKFLOW.md"
 
 it "repoints a stale link"
 H=$(fresh_home stale)
-mkdir -p "$H/.claude/workflows"; ln -s /nowhere/feature-loop.js "$H/.claude/workflows/feature-loop.js"
+mkdir -p "$H/.local/bin"; ln -s /nowhere/pr-size "$H/.local/bin/pr-size"
 run "$H" >/dev/null 2>&1
-assert_link "$H/.claude/workflows/feature-loop.js" "$here/workflows/feature-loop.js"
+assert_link "$H/.local/bin/pr-size" "$here/bin/pr-size"
 
 it "dry run changes nothing"
 H=$(fresh_home dry)

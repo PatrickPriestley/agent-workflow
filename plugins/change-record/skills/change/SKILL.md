@@ -1,11 +1,11 @@
 ---
 name: change
-description: Use for any change to a codebase - adding, changing or removing behaviour, refactors, renames, new integrations, and also typo, comment or formatting fixes, which it clears as tier 0 in one line - including "quick" requests under time pressure. Use before reading code or editing anything. It sets the tier, keeps one change record, and runs the loop; a repository may add checks that verify the evidence.
+description: Use before building a risky change - one that cannot be undone with git revert (a data migration, a published API, shared state), would break something another team or system relies on, needs someone else's agreement, or takes more than one pull request - or when the user asks for a change record. Not for everyday changes, which need no skill. It writes one change record, has it approved before code, and runs the loop.
 ---
 
 # Change
 
-One record per change. A tier by risk, not by file count. Evidence as things a check could
+One record for a risky change. A tier by risk, not by file count. Evidence as things a check could
 verify, not sentences, whether or not the repository runs the checks (they are optional; see
 the plugin README). The rules are in `${CLAUDE_PLUGIN_ROOT}/RULES.md`. Read a reference below only
 when its step comes up.
@@ -16,11 +16,13 @@ gates under "When to stop".
 ## 1. Tier
 
 Answer the six questions in `references/tiers.md`. No observable behaviour change: tier 0.
-Stop here, make the change, and put `Tier: 0` in the PR body; nothing else from this skill
-applies. Reversible, one PR, the requester decides: tier 1. Hard
-to undo, crosses a team or system boundary, touches auth, money, personal data or
-infrastructure, needs someone else's agreement, or takes more than one PR: tier 2. Record
-the tier and raise it the moment a later answer flips.
+Reversible, one PR, the requester decides: tier 1. For either, unless a record was asked for,
+stop here: make the change as you would without this skill, and put `Tier: 0` or `Tier: 1` in the
+PR body. Hard
+to undo, would break something another team or system relies on, needs someone else's
+agreement, or takes more than one PR: tier 2. Money, authentication, personal data and
+infrastructure are no tier by themselves: say in the first lines of the PR that the change
+touches them. Record the tier and raise it the moment a later answer flips.
 
 ## 2. Probe, then record
 
@@ -53,7 +55,8 @@ For each task:
    runs `red-check`, locally or in CI, it verifies this with verdicts: red, green on the base
    (fails), inconclusive (did not run), no tests (a helper, not judged).
 4. **Guards.** Run the language's mutation tool on the changed files where one exists;
-   otherwise break each new guard, see a test fail, restore it. Survivors get a test or a
+   otherwise break each new guard, see a test fail, restore it. Commit first, so that undoing
+   the break cannot undo your work. Survivors get a test or a
    reason in the record. At most two rounds of fixing findings from this step or step 6;
    after that, stop and report what remains rather than reshaping tests to chase a score.
 5. **Use it.** Run the real program as its user would, main path and one error path. Paste
@@ -69,8 +72,9 @@ what did not, and the open minor findings. When tempted to skip a step, read
 
 ## When to stop
 
-Only when: a probe shows the request impossible or false; two readings of the request lead to
-materially different work (ask all such questions in one message, each with a
-recommendation); the tier needs raising; the next action merges into the default branch,
+A question you can answer with a recommendation is not a stop: take the recommendation, build,
+and list the question in the PR. Stop only when: a probe shows the request impossible or false; two readings of the request lead to
+materially different work and you cannot recommend one (ask all such questions in one
+message); the tier needs raising; the next action merges into the default branch,
 releases or deletes; another tool shows a trust, permission or login prompt (never answer
 it); a check needs hardware or access only the owner has.

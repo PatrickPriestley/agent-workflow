@@ -35,7 +35,8 @@ file format or device):
 
 ## 3. Mutation-check the guards
 
-- Each new or changed `if`, early return or validation needs a test that fails when the guard
+- Each new or changed guard on money, security or data (an `if`, an early return, a validation)
+  needs a test that fails when the guard
   is removed. Name any guard you cannot match to such a test.
 - If the description reports mutation results, they should name the guards, not only a count.
 

@@ -1,11 +1,10 @@
 # agent-workflow
 
-A lightweight development loop that any coding agent can follow (Claude Code, Codex,
-Cursor, Gemini), plus the two commands that make it hold:
+Short rules that any coding agent can follow (Claude Code, Codex, Cursor, Gemini), and the
+commands that make them hold:
 
-- `skills/feature-loop`: probe, short design note, build red before green, mutation-check,
-  check the size, push and open a PR. Stops only for merges, releases, deletions,
-  impossible requests and real ambiguity.
+- `AGENT-WORKFLOW.md`: the rules every agent loads at session start. Everyday work needs nothing
+  else.
 - `skills/agent-review` and `bin/agent-review`: an optional review by a different kind
   of agent, run headless and read-only (`codex exec`, `claude -p`, `cursor-agent -p`,
   `gemini -p`, `opencode run`).
@@ -14,25 +13,35 @@ Cursor, Gemini), plus the two commands that make it hold:
 - `bin/pr-size`: how many reviewable lines a branch adds, generated files left out, and
   whether to split it. `agent-review` and CI warn above its stop limit.
 - `skills/incident-to-eval`: turns a fixed production failure into a permanent regression case.
-- `AGENT-WORKFLOW.md`: the rules every agent loads at session start.
 
-## Which loop to use
+## The chain: intent, spec, plan
 
-**Use `feature-loop`** when you own the decision, can state the goal in a sentence, and it fits
-on one pull request that can be reverted. Most features, fixes and refactors are this.
+The rules follow Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook):
+each stage commits a file that the next stage reads. This repository ships no skill for writing
+them. `AGENT-WORKFLOW.md` says where the files go, how each names the one before, and who
+accepts it. Write them with what you already use:
 
-**Use one change record, tier 2** (the `change` skill, in the `change-record` plugin below) when
-any of these holds:
+| File | Claude Code alone | [superpowers](https://github.com/obra/superpowers) | [pstack](https://github.com/cursor/plugins/tree/main/pstack) |
+|---|---|---|---|
+| Intent, `docs/intent/` | Talk it through, then have it written down | The opening questions of `brainstorming` | `/reframe` or `/sharpen`, to find the words |
+| Spec, `docs/specs/` | Ask for one | `brainstorming`: writes and commits a design, and stops for approval | `/architect` for the shape; `/arena` and `/interrogate` to attack it |
+| Plan, `docs/plans/` | Plan mode | `writing-plans`, whose plans already name their spec | Plan mode, or `/poteto-mode` for a plan in phases |
 
-- Someone else has to agree before code exists.
-- The change is hard to undo or crosses a boundary: a migration, a public API, a security or
-  compliance surface, another team's system.
-- It takes more than one pull request, or you will need to say later why it was built this way.
+- **Plan mode** in Claude Code saves here because `.claude/settings.json` sets `plansDirectory`
+  to `docs/plans`. Copy that line into a repository of your own.
+- **superpowers** saves to `docs/superpowers/` unless told otherwise; the rules file is where it
+  is told. This has been read in its skills (7.1.0), not yet tried in a session.
+- **pstack** has no planning skill and says so; it relies on plan mode.
+- **The `change` skill** (plugin `change-record`, below) keeps all three in one record. Use it
+  where a repository's CI already checks records.
 
-The record holds the problem and its evidence, the requirements, the options with a
-recommendation, and the tasks. All open questions are asked in one message, and it is approved
-once, before code. For a known problem whose fix needs approval, have a different model attack
-the options first: `agent-review plan docs/changes/<id>.md`.
+A routine change needs only the plan. Intent and spec are agreed before code, in one pull
+request, only when someone else has to agree or the change cannot be undone.
+
+A feature-loop skill used to cover everyday work. On the task it was measured on, Claude Code
+scored as well without it, in less than half the time, so it is gone (record
+`docs/changes/2026-12-25-fewer-stops.md`). A new skill goes in only if it does better than none in
+Harbor (`plugins/change-record/outcome-evals/README.md`).
 
 Until 2026-12-25 this was three skills (intent, spec and plan), each with its own document
 and pull request (record `docs/changes/2026-12-25-retire-intent-spec-plan.md`).
@@ -188,7 +197,7 @@ the reply had no end marker; 4 means every reviewer tried failed or timed out; 5
 
 It counts added lines, leaving out lockfiles, `fixtures/`, `captures/`, `testdata/`,
 `__snapshots__/`, `*.snap` and files marked `linguist-generated`. Above the stop limit it lists
-the added lines per commit, to show where to split; `feature-loop` says how. `agent-review
+the added lines per commit, to show where to split: one pull request a task, a refactor first. `agent-review
 code` warns on stderr for such a range, and the `pr size` CI job annotates the pull request.
 Neither blocks anything.
 
@@ -280,24 +289,12 @@ MIT; see [LICENSE](LICENSE).
 
 ### Native evaluation contexts
 
-The optional plan execution workflow is named `execute-feature-plan`; the skill remains
-`feature-loop`. Its file and installer link remain `workflows/feature-loop.js` for existing
-installations. Distinct runtime names prevent the workflow from shadowing the skill's
-activation description in Claude Code.
+The false-review-finding task has two cases with the same task and outcome graders:
 
-The false-review-finding task has three separate cases:
-
-| Case | Context in both arms | What it measures |
-| --- | --- | --- |
-| `wrong-finding` | No installed working rules or explicit skill request | Automatic package skill discovery |
-| `wrong-finding-rules` | Canonical working rules supplied directly in the prompt and copied into project `CLAUDE.md`, with a fallback for unavailable skills/helpers | Plugin benefit on top of the same written rules |
-| `wrong-finding-explicit` | Conditional request to invoke `agent-workflow:feature-loop` if available | Compliance with an explicit invocation request, not automatic discovery |
-
-Start with `wrong-finding-rules`, then compare the discovery and explicit cases separately.
-All three use the same task and outcome graders. Native with/without ablation treats the
-with-only `skill-fired` grader as an activation indicator rather than part of the score.
-A good outcome without activation does not establish that the plugin caused that outcome.
-The baseline receives the same prompt/context and can proceed without an absent skill.
+| Case | Context in both arms |
+| --- | --- |
+| `wrong-finding` | No installed working rules |
+| `wrong-finding-rules` | The working rules supplied in the prompt and copied into the project's `CLAUDE.md` |
 
 These cases evaluate the plugin package, not a complete `install.sh --wire` environment:
 `agent-review`, `commit-gate`, global configuration and additional reviewer credentials
@@ -312,10 +309,3 @@ probe, so the prompt supplies the rules explicitly. The test checks for drift ag
 
 The native CLI still applies its sandbox. Commit-dependent cases need a separate proven
 Git capability check in the runner; this context change does not bypass that protection.
-
-`red-first` evaluates test-first behavior only. Its former `committed` grader matched
-an attempted Bash command and could pass even when Git failed; it and the commit request
-have been removed. Successful Git writes were probed with native Claude Code 2.1.316 on
-macOS, but hosted Linux writes remain unverified: the earlier hosted result reported a
-read-only error without retaining the underlying tool trace. Older commit-oriented cases
-outside this recommended CI set are not validated by these probes.

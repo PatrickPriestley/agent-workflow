@@ -59,6 +59,14 @@ repo t0; printf 'helo -> hello\n' >> lib.txt; commit "docs: typo"
 out="$(bash "$RC" --body "$(body $'Fix a typo.\n\nTier: 0')" 2>&1)"; rc=$?
 assert_eq 0 "$rc"; has "$out" "tier=0"
 
+it "a PR body that declares Tier: 1 passes without a record: only tier 2 needs one"
+repo t1plain; printf 'bye\n' >> lib.txt; commit "feat: bye"
+out="$(bash "$RC" --body "$(body $'Say bye.\n\nTier: 1')" 2>&1)"; rc=$?
+assert_eq 0 "$rc"; has "$out" "tier=1"; has "$out" "mode=code"
+out="$(bash "$RC" --body "$(body $'Say bye.\n\nTier: 2')" 2>&1)"; assert_eq 1 "$?"; has "$out" "no change record"
+it "a declared tier does not excuse a record that is named and wrong"
+out="$(bash "$RC" --body "$(body $'Tier: 1\nChange: docs/changes/2026-11-07-x.md')" 2>&1)"; assert_eq 1 "$?"
+
 it "a record named in the body but missing from the head: fail"
 repo missing; printf 'bye\n' >> lib.txt; commit "feat: x"
 out="$(bash "$RC" --body "$(body 'Change: docs/changes/2026-11-07-x.md')" 2>&1)"; rc=$?

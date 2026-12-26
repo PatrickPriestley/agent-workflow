@@ -9,45 +9,47 @@ Global installer helpers are not installed in this isolated evaluation environme
 # Working rules
 
 Agent-agnostic. Canonical copy: `~/AGENT-WORKFLOW.md`. Other agents' config files point
-here. These rules apply to every change, whichever loop it goes through.
+here. They apply to every change.
 
-## Which loop
-
-- **Work that someone else must agree to before it is built, that is hard to undo, or that
-  takes more than one pull request:** the `change` skill (plugin `change-record`), tier 2.
-  Without that plugin: write one record, `docs/changes/<date>-<slug>.md` (the problem and its
-  evidence, requirements, options with a recommendation, tasks), ask every open question in one
-  message, and stop until it is approved. The rules below still apply.
-- **Anything that changes behaviour, or touches more than one file** (refactors and renames
-  included): load the `feature-loop` skill as your first action, before reading code, with
-  your agent's skill tool (in Claude Code, the Skill tool). "Quick", "small" or "don't
-  overthink it" does not change this.
-- **A one-file change with no behaviour change** (a typo, a comment, formatting): no loop.
-
-## Rules
-
-1. **Probe before you assert.** Try a tool, API or command in a scratch directory before
-   relying on how it behaves. Memory and cached docs have been wrong about exit codes, flags
-   and event lists. Before building on a call to another system (an API method, CLI,
-   protocol message, file format or device), send the exact request to the version you
-   target, in a disposable environment, and see the outcome you need. A fake or mock that
-   accepts everything proves only your own side; a doc or one parser that lists a value does
-   not prove another accepts it. Until that check passes, the work is a prototype, and say so.
-   Label each claim by its evidence: verified against the real system, supported by the
-   receiver's exact source, tested against a mock, or assumed. A claim changes label only on
-   new evidence.
-2. **Red before green.** Write the test first and see it fail on an assertion about the
-   missing behaviour. A test that passes at once, or fails on an import or compile error,
-   or asserts only that nothing happened, does not count yet.
-3. **Mutation-check the guards** the change adds or touches: break each `if`, early return
-   and validation in turn, see a test fail, restore it at once. A survivor gets a test that
-   fails without it; delete it only if no input can reach it, and say why in the commit.
-4. **Ask first** before merging into the main branch, releasing or deleting, unless the
-   request already asked for it. Pushing a branch and opening a PR need no approval. Never answer another agent's trust, permission, login or update prompt.
-   Never send secret files (`.env`, keys, credentials) to another model or agent.
-5. **Commits** are Conventional Commits (`feat:`, `fix(scope):`, ...) and carry no AI
+1. **Read first.** The README and any stated conventions, then the code you will change and
+   everything that uses it. What you build follows them.
+2. **Probe before you assert.** Before building on a call to another system (an API, a command,
+   a file format, a device), send the exact request to the version you target and see the
+   outcome you need. A fake, a mock or a doc does not prove it. Label each such claim: verified
+   against the real system, exact source, mock only, or assumed. If the request rests on
+   something that is not there, report it; do not build a substitute.
+3. **Red before green.** Write the test first and see it fail on an assertion about the missing
+   behaviour. A test that passes at once, or fails on an import, does not count yet.
+4. **Break the guards that protect money, security or data,** and no others. Commit first, so
+   that undoing the break cannot undo your work. A guard no test misses gets a test.
+5. **Ask first** before merging into the main branch, releasing or deleting, unless the request
+   already asked for it. Pushing a branch and opening a pull request need no approval. Never
+   answer another agent's trust, permission, login or update prompt. Never send secret files
+   (`.env`, keys, credentials) to another model or agent.
+6. **Commits** are Conventional Commits (`feat:`, `fix(scope):`, ...) and carry no AI
    attribution: no `Co-Authored-By`, `Claude-Session` or "Generated with" lines, in messages
    or in files. `commit-gate enable` enforces both in a repository.
+
+## The chain: intent, spec, plan
+
+Work beyond a routine change leaves three committed files, each naming the one before. Write
+them with the skills you already use (plan mode, superpowers, pstack; the README maps them).
+This file only says where they go and who accepts them.
+
+- **Intent,** `docs/intent/<date>-<slug>.md`: what is wanted, why, and the constraints, in the
+  requester's words. Half a page. The requester accepts it.
+- **Spec,** `docs/specs/<date>-<slug>.md`: requirements and design, with an `Intent: <path>`
+  line. Whoever owns the outcome accepts it.
+- **Plan,** `docs/plans/<date>-<slug>.md`: the tasks, each with its test, with a `Spec: <path>`
+  line. The engineer accepts it; a tech lead does for risky work.
+
+The pull request says `Plan: <path>`. A routine change needs only the plan, from your agent's
+plan mode, committed with the code. A change with no behaviour change needs none. All three may
+ride in the code's pull request, unless someone else must agree or the change cannot be undone
+with `git revert`: then intent and spec merge first, in one pull request, before any code.
+
+Where CI checks change records (plugin `change-record`), one record from the `change` skill
+counts as all three.
 
 # Task
 

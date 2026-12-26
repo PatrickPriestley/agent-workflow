@@ -6,7 +6,7 @@
 # update them, copy the two files again and review the diff like any other change.
 #
 # Two checks on every pull request:
-#   record   the PR names a valid change record, or declares Tier: 0; tier 2 code needs the
+#   record   the PR names a valid change record, or declares Tier: 0 or 1; tier 2 code needs the
 #            record approved on the base. Exposes the tier and mode to later jobs.
 #   red      every test file the PR adds or changes fails on the base commit with an
 #            assertion. Skipped for tier 0 and for a tier 2 approval PR (only the record

@@ -125,7 +125,8 @@ To run it again (it spends money on agent runs; `--max-cost` stops it):
 A trial runs the same tasks in [Harbor](https://docs.harborframework.com/), in Docker on GitHub
 Actions (`harbor/`, workflow `harbor evals`, record `docs/changes/2026-12-25-harbor-trial.md`).
 A pull request runs only the controls, with no model. Start the workflow by hand to compare
-Claude Code without a skill, with `change` and with `feature-loop`; that spends money. One task,
+Claude Code as it comes, with the rules (`AGENT-WORKFLOW.md`, as system text) and with `change`;
+that spends money. A new skill goes in only if it does better here than Claude Code without it. One task,
 `invoice-refunds`, is in Harbor only (`harbor/tasks/`): several files, and callers that the
 prompt does not name. It covers the hidden tests and
 probes, not the other measures above, and it loads the skill without the plugin's hooks. With

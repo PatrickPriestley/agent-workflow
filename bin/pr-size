@@ -80,7 +80,7 @@ generated=$(( $(added "$base" "$head" .) - reviewable ))
 
 short="$(git rev-parse --short "$base")..$(git rev-parse --short "$head")"
 note=""; [ "$generated" -gt 0 ] && note=" ($generated more in generated files, not counted)"
-if [ "$reviewable" -gt "$stop" ]; then verdict="above the $stop-line stop: split it before review, by task (see feature-loop)"; kind=split
+if [ "$reviewable" -gt "$stop" ]; then verdict="above the $stop-line stop: split it before review, one pull request a task, a refactor first"; kind=split
 elif [ "$reviewable" -gt "$aim" ]; then verdict="over the $aim-line aim; it can stay one pull request if it is one task"; kind=over
 else verdict="within the $aim-line aim"; kind=within
 fi
