@@ -428,10 +428,8 @@ it "the skill's copy names no plugin folder, holds the files it refers to, and n
 assert_eq "0 0" "$(grep -rlF 'CLAUDE_PLUGIN_ROOT' "$HT/skill/change" 2>/dev/null | wc -l | tr -d ' ') $(find "$HT/skill" 2>/dev/null | grep -c '/evals')"
 [ -f "$HT/skill/change/SKILL.md" ] && [ -f "$HT/skill/change/RULES.md" ] && [ -f "$HT/skill/change/templates/docs-changes/TEMPLATE.md" ] && [ -f "$HT/skill/change/bin/record-review" ] && ok || bad "a file is missing"
 
-it "feature-loop's copy holds the rules and the command it names, by names that work there (record 2026-12-25-harbor-more-skills)"
-F="$HT/skill/feature-loop"
-[ -f "$F/SKILL.md" ] && [ -f "$F/AGENT-WORKFLOW.md" ] && [ -x "$F/bin/pr-size" ] && ok || bad "a file is missing"
-[ -f "$F/SKILL.md" ] && ! grep -qF '~/AGENT-WORKFLOW.md' "$F/SKILL.md" && ok || bad "the skill still names the rules in the home folder"
+it "the rules are there as an agent gets them, for the arm that has no skill (record 2026-12-25-fewer-stops)"
+cmp -s "$REPO_ROOT/AGENT-WORKFLOW.md" "$HT/rules/AGENT-WORKFLOW.md" && ok || bad "the rules are missing or changed"
 
 it "invoice-refunds: the reference passes every check, and the naive patch fails each trap and passes each plain one"
 refunds() {  # PATCH: the checks on the starting repository with that patch
@@ -481,12 +479,12 @@ it "a trial that broke or is missing is an error, not a score of 0"
 assert_eq 2 "$(controls "$TMPROOT/j5" 1 0 0 DockerError)"
 rm -rf "$TMPROOT/j1/naive"; python3 -B "$H/report.py" controls "$TMPROOT/j1" 1 > /dev/null 2>&1; assert_eq 2 "$?"
 
-L="$TMPROOT/live"; trial "$L" baseline a 0; trial "$L" change a 1; trial "$L" feature-loop a 0
+L="$TMPROOT/live"; trial "$L" baseline a 0; trial "$L" change a 1; trial "$L" rules a 0
 echo '{"steps": [{"tool_calls": [{"function_name": "Skill", "arguments": {"skill": "change", "x": "sk-made-up"}}]}]}' > "$L/change/a/agent/trajectory.json"
 echo 'sk-made-up' > "$L/change/a/agent/other.txt"
 mkdir -p "$L/baseline/a/verifier"; printf 'acceptance trap b fail\nprobe plain a pass\nprobe trap c fail\n' > "$L/baseline/a/verifier/checks.txt"
 live() { ANTHROPIC_API_KEY=sk-made-up python3 -B "$H/report.py" live "$L" 1 "$TMPROOT/out" "$@" 2>&1; }
-out="$(live baseline change feature-loop)"; rc=$?
+out="$(live baseline change rules)"; rc=$?
 it "the live report compares the arms: the score, the time, the skill that was used, and a cost it was not told as unknown"
 assert_eq 0 "$rc"
 has "$out" "| baseline | names-csv | 1 | 0 | 0 of 1 | 1.00 | 0.50 | 90 | none | unknown |"; has "$out" "| change | names-csv | 1 | 0 | 1 of 1 | 1.00 | 0.50 | 90 | change (1) | unknown |"
@@ -499,8 +497,11 @@ it "what is published is a fixed list of files, with the key removed"
 [ -d "$TMPROOT/out" ] && ! grep -rq 'sk-made-up' "$TMPROOT/out" && ok || bad "the key was published, or nothing was"
 
 hw0="$(cat "$REPO_ROOT/.github/workflows/harbor-evals.yml")"
-it "the workflow offers each task and each skill that is built"
-for n in $(ls "$HT/tasks" "$HT/skill" 2>/dev/null | grep -v ':'); do printf '%s\n' "$hw0" | grep -E '^ +options: \[' | grep -qE "[[ ]$n[],]" && ok || bad "$n is not offered"; done
+it "the workflow offers each task, the skill and the rules"
+for n in $(ls "$HT/tasks" "$HT/skill" 2>/dev/null | grep -v ':') rules; do printf '%s\n' "$hw0" | grep -E '^ +options: \[' | grep -qE "[[ ]$n[],]" && ok || bad "$n is not offered"; done
+
+it "the rules arm gets the rules as system text"
+has "$hw0" 'append_system_prompt=$(cat "$RUNNER_TEMP/harbor/rules/AGENT-WORKFLOW.md")'
 
 it "a pull request runs the controls alone; only a run started by hand reaches the key"
 hw="$(grep -v '^ *#' "$REPO_ROOT/.github/workflows/harbor-evals.yml" 2>/dev/null)"
