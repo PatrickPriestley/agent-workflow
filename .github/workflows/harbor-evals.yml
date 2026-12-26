@@ -4,19 +4,28 @@ name: harbor evals
 # docs/changes/2026-12-25-harbor-trial.md). A pull request runs the controls: no model, no
 # key. A run started by hand then also runs Claude Code as it comes and with what was
 # chosen, which spends money: at most one dollar a trial.
+#
+# With the repository variable HARBOR_AUTO set to true, the same happens each week, and on a
+# pull request from this repository that changes the rules or a skill: every task, three
+# trials, with and without the rules (docs/plans/2026-12-26-harbor-schedule.md). That run
+# fails when the rules pass fewer trials of a task than Claude Code as it comes. harbor/auto.sh
+# decides.
 
 on:
   pull_request:
     paths:
       - 'plugins/change-record/**'
       - 'AGENT-WORKFLOW.md'
+      - 'skills/**'
       - '.github/workflows/harbor-evals.yml'
+  schedule:
+    - cron: '23 9 * * 1'
   workflow_dispatch:
     inputs:
       task:
         description: The task to run
         type: choice
-        options: [names-csv, names-file, format-json, repeat, defect-whitespace, invoice-refunds]
+        options: [all, names-csv, names-file, format-json, repeat, defect-whitespace, invoice-refunds]
         default: invoice-refunds
       arm:
         description: What to compare with Claude Code as it comes
@@ -35,6 +44,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: harbor-evals-${{ github.event.pull_request.number || github.run_id }}
@@ -49,17 +59,31 @@ jobs:
   controls:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      live: ${{ steps.auto.outputs.live }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: May this run spend money?
+        id: auto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SWITCH: ${{ vars.HARBOR_AUTO }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          changed=""
+          [ -z "$PR" ] || changed="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')"
+          live="$(printf '%s\n' "$changed" | bash plugins/change-record/outcome-evals/harbor/auto.sh "$GITHUB_EVENT_NAME" "$SWITCH" "$SAME_REPO")"
+          echo "live=$live" | tee -a "$GITHUB_OUTPUT"
       - run: pipx install uv && uv tool install harbor==0.31.0
       - run: bash plugins/change-record/outcome-evals/harbor/build.sh "$RUNNER_TEMP/harbor"
       - run: harbor lint "$RUNNER_TEMP"/harbor/tasks/*
       - run: bash plugins/change-record/outcome-evals/harbor/controls.sh "$RUNNER_TEMP/harbor" "$RUNNER_TEMP/jobs"
 
   live:
-    if: github.event_name == 'workflow_dispatch'
+    if: needs.controls.outputs.live == 'true'
     needs: controls
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -72,13 +96,15 @@ jobs:
       - name: Claude Code as it comes, then with what was chosen
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          TASK: ${{ inputs.task }}
-          MODEL: ${{ inputs.model }}
-          RUNS: ${{ inputs.runs }}
-          ARM: ${{ inputs.arm }}
+          TASK: ${{ inputs.task || 'all' }}
+          MODEL: ${{ inputs.model || 'claude-sonnet-5-5' }}
+          RUNS: ${{ inputs.runs || '3' }}
+          ARM: ${{ inputs.arm || 'rules' }}
         run: |
+          tasks="$RUNNER_TEMP/harbor/tasks"
+          [ "$TASK" = all ] || tasks="$tasks/$TASK"
           arm() {
-            harbor run -p "$RUNNER_TEMP/harbor/tasks/$TASK" -a claude-code -m "anthropic/$MODEL" \
+            harbor run -p "$tasks" -a claude-code -m "anthropic/$MODEL" \
               --ak version=2.1.316 --ak max_budget_usd=1 -k "$RUNS" -n 2 \
               -o "$RUNNER_TEMP/jobs" --yes --quiet --job-name "$@"
           }
@@ -93,13 +119,16 @@ jobs:
             arms="$arms change"
           fi
           echo "ARMS=$arms" >> "$GITHUB_ENV"
+          [ "$TASK" != all ] || RUNS=$((RUNS * $(find "$tasks" -mindepth 1 -maxdepth 1 -type d | wc -l)))
+          echo "TRIALS=$RUNS" >> "$GITHUB_ENV"
       - name: Report
         if: ${{ !cancelled() }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          RUNS: ${{ inputs.runs }}
+          RUNS: ${{ inputs.runs || '3' }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && 'live' || 'gate' }}
         # ARMS is a list of names without spaces, so it is not quoted
-        run: python3 plugins/change-record/outcome-evals/harbor/report.py live "$RUNNER_TEMP/jobs" "$RUNS" "$RUNNER_TEMP/evidence" ${ARMS:-baseline}
+        run: python3 plugins/change-record/outcome-evals/harbor/report.py "$MODE" "$RUNNER_TEMP/jobs" "${TRIALS:-$RUNS}" "$RUNNER_TEMP/evidence" ${ARMS:-baseline}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
