@@ -2,12 +2,14 @@
 
     report.py controls JOBS TASKS       the jobs oracle, nop and naive, TASKS trials each
     report.py live JOBS TRIALS OUT ARM...    one job for each ARM, TRIALS trials each
+    report.py gate JOBS TRIALS OUT ARM...    the same, and the scores gate
 
 Prints a table, and one of the checks that failed, and appends both to GITHUB_STEP_SUMMARY where that is set. `live` also writes
 the evidence of each trial to OUT, a fixed list of text files without ANTHROPIC_API_KEY's
 value, because an artifact of a public repository is public. Exit 0 when the controls are as
-expected, or the live trials all ran (their scores gate nothing); 1 when a control scored
-wrong; 2 when a trial is missing or broke.
+expected, or the live trials all ran (with `live` their scores gate nothing); 1 when a control
+scored wrong, or with `gate` when an arm passes fewer trials of a task than the first ARM, which
+is Claude Code as it comes; 2 when a trial is missing or broke.
 """
 import collections
 import datetime
@@ -79,6 +81,14 @@ def table(jobs):
     return "\n".join(lines) + "\n"
 
 
+def passed(trials, task):
+    return sum(t["rewards"]["reward"] == 1 for t in trials if t["task"] == task)
+
+
+def passes(trials, task):
+    return f"{passed(trials, task)} of {sum(t['task'] == task for t in trials)}"
+
+
 def failures(jobs):
     lines = ["| Job | Task | Checks that failed, and in how many trials |", "|---|---|---|"]
     for name, trials in jobs.items():
@@ -100,19 +110,20 @@ def export(jobs, out):
 
 
 def main(argv):
-    if not (argv[:1] == ["controls"] and len(argv) == 3 or argv[:1] == ["live"] and len(argv) > 4):
-        print("usage: report.py controls JOBS TASKS | live JOBS TRIALS OUT ARM...", file=sys.stderr)
+    if not (argv[:1] == ["controls"] and len(argv) == 3 or argv[0] in ("live", "gate") and len(argv) > 4):
+        print("usage: report.py controls JOBS TASKS | live|gate JOBS TRIALS OUT ARM...", file=sys.stderr)
         return 2
     names = list(WANT) if argv[0] == "controls" else argv[4:]
     jobs = {name: read_job(pathlib.Path(argv[1]) / name) for name in names}
-    text = f"## Harbor, {argv[0]}\n\n{table(jobs)}"
-    if argv[0] == "live":
+    live = argv[0] != "controls"
+    text = f"## Harbor, {'live' if live else 'controls'}\n\n{table(jobs)}"
+    if live:
         text += "\n" + failures(jobs)
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(text)
-    if argv[0] == "live":
+    if live:
         export(jobs, pathlib.Path(argv[3]))
     broken = [n for n in names if len(jobs[n]) != int(argv[2]) or any(t["broken"] for t in jobs[n])]
     if broken:
@@ -120,6 +131,13 @@ def main(argv):
         return 2
     if argv[0] == "live":
         return 0
+    if argv[0] == "gate":
+        worse = [f"{n} passes {passes(jobs[n], task)} on {task}, {names[0]} {passes(jobs[names[0]], task)}"
+                 for n in names[1:] for task in sorted({t["task"] for t in jobs[names[0]]})
+                 if passed(jobs[n], task) < passed(jobs[names[0]], task)]
+        for line in worse:
+            print(f"report: {line}", file=sys.stderr)
+        return 1 if worse else 0
     wrong = [f"{n} {t['task']}" for n in names for t in jobs[n] if t["rewards"]["reward"] != WANT[n]]
     if wrong:
         print(f"report: not the score a control must have: {', '.join(wrong)}", file=sys.stderr)

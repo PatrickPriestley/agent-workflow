@@ -126,7 +126,11 @@ A trial runs the same tasks in [Harbor](https://docs.harborframework.com/), in D
 Actions (`harbor/`, workflow `harbor evals`, record `docs/changes/2026-12-25-harbor-trial.md`).
 A pull request runs only the controls, with no model. Start the workflow by hand to compare
 Claude Code as it comes, with the rules (`AGENT-WORKFLOW.md`, as system text) and with `change`;
-that spends money. A new skill goes in only if it does better here than Claude Code without it. One task,
+that spends money. With the repository variable `HARBOR_AUTO` set to `true`, the same runs each
+Monday and on a pull request from this repository that changes the rules or a skill: every
+task, three trials, with and without the rules. That run fails when the rules pass fewer
+trials of a task than Claude Code as it comes (`harbor/auto.sh` decides whether to spend;
+`report.py gate` judges). A new skill goes in only if it does better here than Claude Code without it. One task,
 `invoice-refunds`, is in Harbor only (`harbor/tasks/`): several files, and callers that the
 prompt does not name. It covers the hidden tests and
 probes, not the other measures above, and it loads the skill without the plugin's hooks. With

@@ -496,6 +496,22 @@ it "what is published is a fixed list of files, with the key removed"
 [ -f "$TMPROOT/out/change/a/trajectory.json" ] && [ ! -e "$TMPROOT/out/change/a/other.txt" ] && ok || bad "$(find "$TMPROOT/out" 2>/dev/null)"
 [ -d "$TMPROOT/out" ] && ! grep -rq 'sk-made-up' "$TMPROOT/out" && ok || bad "the key was published, or nothing was"
 
+it "a gated run fails when an arm passes fewer trials of a task than Claude Code as it comes, and only then"
+G="$TMPROOT/gate"; trial "$G" baseline a 1; trial "$G" rules a 0
+gate() { python3 -B "$H/report.py" gate "$1" 1 "$TMPROOT/gout$3" baseline $2 2>&1; }
+out="$(gate "$G" rules 1)"; assert_eq 1 "$?"; has "$out" "report: rules passes 0 of 1 on names-csv, baseline 1 of 1"
+gate "$L" "change rules" 2 > /dev/null; assert_eq 0 "$?"
+python3 -B "$H/report.py" live "$G" 1 "$TMPROOT/gout3" baseline rules > /dev/null 2>&1; assert_eq 0 "$?"
+
+it "a run by hand always spends; a schedule or a pull request spends only when the switch is on"
+auto() { printf '%s\n' "${4:-AGENT-WORKFLOW.md}" | bash "$H/auto.sh" "$1" "$2" "$3" 2>&1; }
+assert_eq "true true" "$(auto workflow_dispatch '' true) $(auto schedule true true)"
+assert_eq "false false false" "$(auto schedule '' true) $(auto pull_request '' true) $(auto push true true)"
+it "a pull request spends only from this repository, and only when it changes the rules or a skill"
+assert_eq "true true true" "$(auto pull_request true true) $(auto pull_request true true skills/agent-review/SKILL.md) $(auto pull_request true true plugins/change-record/skills/change/references/tiers.md)"
+assert_eq "false false false" "$(auto pull_request true false) $(auto pull_request true true plugins/change-record/bin/record-check) $(auto pull_request true true docs/skills/x.md)"
+bash "$H/auto.sh" pull_request true > /dev/null 2>&1 < /dev/null; assert_eq 2 "$?"
+
 hw0="$(cat "$REPO_ROOT/.github/workflows/harbor-evals.yml")"
 it "the workflow offers each task, the skill and the rules"
 for n in $(ls "$HT/tasks" "$HT/skill" 2>/dev/null | grep -v ':') rules; do printf '%s\n' "$hw0" | grep -E '^ +options: \[' | grep -qE "[[ ]$n[],]" && ok || bad "$n is not offered"; done
@@ -503,10 +519,18 @@ for n in $(ls "$HT/tasks" "$HT/skill" 2>/dev/null | grep -v ':') rules; do print
 it "the rules arm gets the rules as system text"
 has "$hw0" 'append_system_prompt=$(cat "$RUNNER_TEMP/harbor/rules/AGENT-WORKFLOW.md")'
 
-it "a pull request runs the controls alone; only a run started by hand reaches the key"
+it "the controls hold no secret; only the live job reaches the key, and a script decides whether it runs"
 hw="$(grep -v '^ *#' "$REPO_ROOT/.github/workflows/harbor-evals.yml" 2>/dev/null)"
 has "$hw" "harbor==0.31.0"; has "$hw" "HARBOR_TELEMETRY: 'off'"
-has "$(printf '%s\n' "$hw" | sed -n '/^  live:/,$p')" "if: github.event_name == 'workflow_dispatch'"
+has "$(printf '%s\n' "$hw" | sed -n '/^  live:/,$p')" "if: needs.controls.outputs.live == 'true'"
+has "$hw" 'harbor/auto.sh "$GITHUB_EVENT_NAME" "$SWITCH" "$SAME_REPO"'; has "$hw" 'SWITCH: ${{ vars.HARBOR_AUTO }}'
+has "$hw" 'SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}'
+it "it runs each week, and on a pull request that changes a skill"
+has "$hw" "    - cron: '23 9 * * 1'"; has "$hw" "      - 'skills/**'"
+it "a run nobody started by hand takes every task, three trials each, and its report gates"
+has "$hw" "TASK: \${{ inputs.task || 'all' }}"; has "$hw" "RUNS: \${{ inputs.runs || '3' }}"; has "$hw" "MODEL: \${{ inputs.model || 'claude-sonnet-5-5' }}"
+has "$hw" "MODE: \${{ github.event_name == 'workflow_dispatch' && 'live' || 'gate' }}"
+printf '%s\n' "$hw0" | grep -E '^ +options: \[' | grep -q 'all, ' && ok || bad "all tasks is not offered"
 assert_eq "0 2" "$(printf '%s\n' "$hw" | sed '/^  live:/,$d' | grep -c 'secrets\.') $(printf '%s\n' "$hw" | grep -c 'secrets.ANTHROPIC_API_KEY')"
 
 echo "the suites run in CI"
