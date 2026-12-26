@@ -5,12 +5,13 @@ status: open
 requester: Patrick Priestley, in chat on 2026-12-25 ("Yes" to one draft PR with both edits and one run of five tries an arm)
 approvers: []
 ---
-# The change skill stops only for what cannot be undone or would break others, and feature-loop is a third as long
+# Everyday work loads no skill: feature-loop is retired, change is for risky work, and the rules are short
 
 ## Goal
 
-"I feel like this is slowing development down." A small change that reverts cleanly goes to a
-pull request without waiting for its owner, and `feature-loop` asks only for what gets done.
+"I feel like this is slowing development down", and then, on 2026-12-26: "Should we just remove
+both from rotation? What should be kept". A change that reverts cleanly goes straight from the
+request to a pull request.
 
 ## Probed facts
 
@@ -29,40 +30,49 @@ pull request without waiting for its owner, and `feature-loop` asks only for wha
 
 ## Decisions
 
-- Money, authentication, personal data and infrastructure no longer make a change tier 2 by
-  themselves. The pull request says that it touches them, so its reviewer sees it before the
-  merge. Rejected: keeping the gate for small amounts of code, since size says little of risk.
-- Another team's dependence makes it tier 2 only when the change would break it.
-- A repository that needs approval for such work, by a compliance rule for example, says so in
-  its own `docs/changes/README.md`, and that wins.
-- A question with a recommendation is not a reason to stop: take it, and list it in the pull
-  request.
-- `feature-loop` keeps reading, probing, the failing test, the guards, real use and when to
-  stop. The note, the worktree and the split are for large changes only.
-- Both skills say to commit before a guard is broken.
-- The bar, set before the run (`invoice-refunds`, five tries an arm): `change` writes the code in
-  5 of 5; neither skill passes every check less often than no skill does; and `feature-loop`
-  takes less than the 58 seconds it took. A skill that misses its bar is not merged as it is.
+- `feature-loop` and its workflow file are deleted. Rejected: a shorter one. It was written, it
+  missed the bar set for it (first run under Outcome), and no skill at all scored the same.
+- `change` stays, for a change that cannot be undone, would break others, needs agreement or
+  takes several pull requests. Its description says it is not for everyday changes, since an
+  agent chooses a skill by that.
+- Money, authentication, personal data and infrastructure are no reason by themselves to stop
+  before code. The pull request says that it touches them. A repository that needs approval for
+  them says so in its own `docs/changes/README.md`, and that wins. A question with a
+  recommendation is listed in the pull request, not waited on.
+- Only tier 2 needs a record. `record-check` accepts `Tier: 1` without one.
+- The rules keep reading first, probing, the failing test, asking first and the commit form.
+  Breaking guards on purpose is kept for money, security and data. Rejected: for every guard,
+  which took a third of a run's time and once cost it its work.
+- The eval cases that asked whether `feature-loop` was used are deleted with it.
+- `readme-drift.md` still names `skills/feature-loop` as an example of a path. It is not checked
+  as one, and to change it means to compile that agent again.
+- The bar for the rules, set before their run (`invoice-refunds`, five tries an arm): every check
+  passes as often as without them, in less than one and a half times the time. If they miss it,
+  they are cut further before this is merged.
 
 ## Tasks
 
-1. `change` (`SKILL.md`, `tiers.md`, `tier-2.md`, the template and its copies), `feature-loop`,
-   the rules and the README. Test: `evals/context.test.cjs`, which fails today on each text.
+1. The rules, the two skills, `record-check`, `install.sh`, the README and the Harbor arms. Tests:
+   `evals/context.test.cjs`, `install.test.sh`, `record-check.test.sh` and
+   `outcome-evals/run.test.sh`, which fail today on each.
 
 ## Checks
 
 - Every suite of the `test` workflow passes.
-- A `harbor evals` run from this branch meets the bar.
+- A `harbor evals` run of the rules from this branch meets the bar.
 
 ## Outcome
 
-Actions run 51887699356, at `965e61f`, `invoice-refunds`, Sonnet 5.5, five tries an arm:
+First run, with the shorter `feature-loop` (Actions run 51887699356, at `965e61f`), `invoice-refunds`, Sonnet 5.5, five tries an arm:
 
 | Arm | Every check passes | Seconds, mean | Cost of a try |
 |---|---|---|---|
 | no skill | 5 of 5 | 24 | 4.5 cents |
 | `change` | 5 of 5 | 49 | 9.1 cents |
 | `feature-loop` | 5 of 5 | 60 | 8.8 cents |
+
+The bar was: `change` writes the code in 5 of 5, neither skill passes less often than none does,
+and `feature-loop` takes less than 58 seconds.
 
 - `change` meets its bar: it wrote the code in every try.
 - `feature-loop` misses its bar: 60 seconds, and the bar was less than 58. The 58 was one try,

@@ -2,15 +2,15 @@
 # build.sh DEST: write what Harbor needs from this repository's outcome evals.
 #   DEST/tasks   the five tasks and Harbor's own (harbor/tasks), whose solution is the reference patch
 #   DEST/naive   the same tasks, whose solution is the naive patch
-#   DEST/skill   the skills change and feature-loop, each one self-contained folder, for
-#                harbor run --skill
+#   DEST/skill   the change skill as one self-contained folder, for harbor run --skill
+#   DEST/rules   the rules every agent loads, for an arm that has them and no skill
 # Prompts, checks and patches are copied as they are. Needs bash, git and python3.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "usage: build.sh DEST" >&2; exit 2; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 evals="$here/.."; plugin="$here/../.."; root="$here/../../../.."
 [ ! -e "$1/tasks" ] || { echo "build: $1/tasks is already there" >&2; exit 2; }
-mkdir -p "$1/tasks" "$1/naive" "$1/skill/change" "$1/skill/feature-loop/bin"
+mkdir -p "$1/tasks" "$1/naive" "$1/skill/change" "$1/rules"
 dest="$(cd "$1" && pwd)"
 base='python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30'
 
@@ -93,12 +93,9 @@ skill="$dest/skill/change"
 cp "$plugin/skills/change/SKILL.md" "$plugin/RULES.md" "$skill/"
 cp -R "$plugin/skills/change/references" "$plugin/templates" "$plugin/bin" "$skill/"
 rm -f "$skill"/bin/*.test.sh
-loop="$dest/skill/feature-loop"
-cp "$root/skills/feature-loop/SKILL.md" "$root/AGENT-WORKFLOW.md" "$loop/"
-cp "$root/bin/pr-size" "$loop/bin/"
+cp "$root/AGENT-WORKFLOW.md" "$dest/rules/"
 python3 - "$dest/skill" <<'PY'
 import pathlib, sys
 for page in pathlib.Path(sys.argv[1]).rglob("*.md"):
-    text = page.read_text(encoding="utf-8").replace("${CLAUDE_PLUGIN_ROOT}/", "").replace("~/AGENT-WORKFLOW.md", "AGENT-WORKFLOW.md")
-    page.write_text(text.replace("Run `pr-size`", "Run this folder's `bin/pr-size`"), encoding="utf-8")
+    page.write_text(page.read_text(encoding="utf-8").replace("${CLAUDE_PLUGIN_ROOT}/", ""), encoding="utf-8")
 PY

@@ -1,17 +1,15 @@
 name: harbor evals
 
-# The skills change and feature-loop on the outcome evals, as Harbor tasks, in Docker on the runner (record
+# The change skill and the working rules on the outcome evals, as Harbor tasks, in Docker on the runner (record
 # docs/changes/2026-12-25-harbor-trial.md). A pull request runs the controls: no model, no
-# key. A run started by hand then also runs Claude Code without a skill and with each one
+# key. A run started by hand then also runs Claude Code as it comes and with what was
 # chosen, which spends money: at most one dollar a trial.
 
 on:
   pull_request:
     paths:
       - 'plugins/change-record/**'
-      - 'skills/feature-loop/**'
       - 'AGENT-WORKFLOW.md'
-      - 'bin/pr-size'
       - '.github/workflows/harbor-evals.yml'
   workflow_dispatch:
     inputs:
@@ -20,11 +18,11 @@ on:
         type: choice
         options: [names-csv, names-file, format-json, repeat, defect-whitespace, invoice-refunds]
         default: invoice-refunds
-      skill:
-        description: The skill to compare with no skill
+      arm:
+        description: What to compare with Claude Code as it comes
         type: choice
-        options: [change, feature-loop, both]
-        default: both
+        options: [change, rules, both]
+        default: rules
       model:
         description: The Claude model
         type: string
@@ -71,13 +69,13 @@ jobs:
           persist-credentials: false
       - run: pipx install uv && uv tool install harbor==0.31.0
       - run: bash plugins/change-record/outcome-evals/harbor/build.sh "$RUNNER_TEMP/harbor"
-      - name: Claude Code without a skill, then with each one chosen
+      - name: Claude Code as it comes, then with what was chosen
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TASK: ${{ inputs.task }}
           MODEL: ${{ inputs.model }}
           RUNS: ${{ inputs.runs }}
-          SKILL: ${{ inputs.skill }}
+          ARM: ${{ inputs.arm }}
         run: |
           arm() {
             harbor run -p "$RUNNER_TEMP/harbor/tasks/$TASK" -a claude-code -m "anthropic/$MODEL" \
@@ -86,11 +84,14 @@ jobs:
           }
           arm baseline
           arms=baseline
-          for skill in change feature-loop; do
-            [ "$SKILL" = "$skill" ] || [ "$SKILL" = both ] || continue
-            arm "$skill" --skill "$RUNNER_TEMP/harbor/skill/$skill"
-            arms="$arms $skill"
-          done
+          if [ "$ARM" != change ]; then
+            arm rules --ak "append_system_prompt=$(cat "$RUNNER_TEMP/harbor/rules/AGENT-WORKFLOW.md")"
+            arms="$arms rules"
+          fi
+          if [ "$ARM" != rules ]; then
+            arm change --skill "$RUNNER_TEMP/harbor/skill/change"
+            arms="$arms change"
+          fi
           echo "ARMS=$arms" >> "$GITHUB_ENV"
       - name: Report
         if: ${{ !cancelled() }}

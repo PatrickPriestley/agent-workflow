@@ -1,7 +1,7 @@
 # Tiers
 
 The agent proposes the tier from this checklist at the start of a change and writes it into
-the record's frontmatter. The owner can override in either direction. Raise the tier the
+the PR body, or the record's frontmatter. The owner can override in either direction. Raise the tier the
 moment a later answer flips; never lower it silently.
 
 | Question | If yes |
@@ -25,15 +25,15 @@ runs it).
 ## Tier 1: routine
 
 The default for feature work. The requester owns the decision, it fits in one PR, it reverts
-cleanly. The agent writes the record, builds, and opens the PR. No human gate before code.
-The human reads the PR with the record beside it: Goal, Decisions, Outcome, the review
-check, and a spot-check of the diff.
+cleanly. The agent builds and opens the PR: no gate before code, no record, and nothing more
+from this skill. The PR body says `Tier: 1`, what was decided, and how it was tested. When a
+record was asked for, write one and go through the loop; still no gate.
 
 ## Tier 2: agreed
 
 Exactly one human gate: the record is approved before code. The approval is a PR that adds
 the record to the default branch with `status: approved` and the approvers named. Then each
-task runs as tier 1, and each PR body carries `Change: docs/changes/<id>.md`. The convention
+task goes through the loop, and each PR body carries `Change: docs/changes/<id>.md`. The convention
 is that no code PR for a tier 2 record opens until its approval PR has merged, and that a
 change of tier is its own record-only PR; the reviewer holds that convention, and where a
 repository runs `record-check` in CI, it refuses a code PR whose record is not already at

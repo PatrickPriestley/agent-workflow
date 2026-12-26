@@ -1,11 +1,11 @@
 ---
 name: change
-description: Use for any change to a codebase - adding, changing or removing behaviour, refactors, renames, new integrations, and also typo, comment or formatting fixes, which it clears as tier 0 in one line - including "quick" requests under time pressure. Use before reading code or editing anything. It sets the tier, keeps one change record, and runs the loop; a repository may add checks that verify the evidence.
+description: Use before building a risky change - one that cannot be undone with git revert (a data migration, a published API, shared state), would break something another team or system relies on, needs someone else's agreement, or takes more than one pull request - or when the user asks for a change record. Not for everyday changes, which need no skill. It writes one change record, has it approved before code, and runs the loop.
 ---
 
 # Change
 
-One record per change. A tier by risk, not by file count. Evidence as things a check could
+One record for a risky change. A tier by risk, not by file count. Evidence as things a check could
 verify, not sentences, whether or not the repository runs the checks (they are optional; see
 the plugin README). The rules are in `${CLAUDE_PLUGIN_ROOT}/RULES.md`. Read a reference below only
 when its step comes up.
@@ -16,8 +16,9 @@ gates under "When to stop".
 ## 1. Tier
 
 Answer the six questions in `references/tiers.md`. No observable behaviour change: tier 0.
-Stop here, make the change, and put `Tier: 0` in the PR body; nothing else from this skill
-applies. Reversible, one PR, the requester decides: tier 1. Hard
+Reversible, one PR, the requester decides: tier 1. For either, unless a record was asked for,
+stop here: make the change as you would without this skill, and put `Tier: 0` or `Tier: 1` in the
+PR body. Hard
 to undo, would break something another team or system relies on, needs someone else's
 agreement, or takes more than one PR: tier 2. Money, authentication, personal data and
 infrastructure are no tier by themselves: say in the first lines of the PR that the change

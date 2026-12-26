@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install.sh — link agent-workflow into this machine: the agent rules file, the skills (Codex
 # and Cursor read ~/.agents/skills; Claude Code reaches them through ~/.claude/skills), the
-# optional feature-loop workflow, and the agent-review and commit-gate commands.
+# agent-review and commit-gate commands.
 #
 #   install.sh [--ref REF | --dev] [--wire] [--dry-run]
 #
@@ -65,13 +65,10 @@ fi
 
 links=(
   "$HOME/AGENT-WORKFLOW.md|$root/AGENT-WORKFLOW.md"
-  "$HOME/.agents/skills/feature-loop|$root/skills/feature-loop"
   "$HOME/.agents/skills/agent-review|$root/skills/agent-review"
-  "$HOME/.claude/skills/feature-loop|$HOME/.agents/skills/feature-loop"
   "$HOME/.claude/skills/agent-review|$HOME/.agents/skills/agent-review"
   "$HOME/.agents/skills/incident-to-eval|$root/skills/incident-to-eval"
   "$HOME/.claude/skills/incident-to-eval|$HOME/.agents/skills/incident-to-eval"
-  "$HOME/.claude/workflows/feature-loop.js|$root/workflows/feature-loop.js"
   "$HOME/.local/bin/agent-review|$root/bin/agent-review"
   "$HOME/.local/bin/commit-gate|$root/bin/commit-gate"
   "$HOME/.local/bin/pr-size|$root/bin/pr-size"
@@ -94,16 +91,19 @@ for pair in "${links[@]}"; do
   echo "linked $target -> $source"
 done
 
-# Retired skills (record docs/changes/2026-12-25-retire-intent-spec-plan.md): remove the links an
-# older install made here. One that leads anywhere else is someone else's, and stays.
-for s in intent spec plan; do
+# Retired skills (records 2026-12-25-retire-intent-spec-plan and 2026-12-25-fewer-stops): remove
+# the links an older install made here. One that leads anywhere else is someone else's, and stays.
+unlink_ours() {
+  if [ "$dry" = 1 ]; then echo "would: remove $1"; else rm "$1"; echo "removed $1"; fi
+}
+old="$HOME/.claude/workflows/feature-loop.js"
+[ ! -L "$old" ] || [ "$(readlink "$old")" != "$root/workflows/feature-loop.js" ] || unlink_ours "$old"
+for s in intent spec plan feature-loop; do
   shared="$HOME/.agents/skills/$s"; claude="$HOME/.claude/skills/$s"
   [ -L "$shared" ] && [ "$(readlink "$shared")" = "$root/skills/$s" ] || continue
   gone=("$shared")
   [ -L "$claude" ] && [ "$(readlink "$claude")" = "$shared" ] && gone+=("$claude")
-  for target in "${gone[@]}"; do
-    if [ "$dry" = 1 ]; then echo "would: remove $target"; else rm "$target"; echo "removed $target"; fi
-  done
+  for target in "${gone[@]}"; do unlink_ours "$target"; done
 done
 
 # Give each installed agent the rules. Claude Code imports the file; Codex, OpenCode and

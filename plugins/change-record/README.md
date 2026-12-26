@@ -3,19 +3,19 @@
 A second plugin in this repository, separate from `agent-workflow`, which it leaves as it is.
 It is the design in `docs/design/2026-11-07-one-record-sdlc.md` made concrete:
 
-- **One change record per change**, `docs/changes/<id>.md`, that grows with the change. It
+- **One change record for each risky change**, `docs/changes/<id>.md`, that grows with the change. It
   replaces the design note, intent, spec and plan with one file whose sections depend on the
   tier. Problem and Requirements are the PRD, Probed facts and Decisions the design document,
   Tasks the ticket breakdown: one file, next to the code, as long as the change needs.
 - **A tier by risk**, from a six-question checklist, not by how many files change. Tier 0
-  (no behaviour change) needs no record. Tier 1 (the requester decides, one PR, reverts
-  cleanly) has no human gate before code. Tier 2 (hard to undo, would break others, needs
+  (no behaviour change) and tier 1 (the requester decides, one PR, reverts cleanly) need no
+  record and have no gate before code. Tier 2 (hard to undo, would break others, needs
   agreement, more than one PR) has exactly one: the record is approved before code.
 - **Evidence CI can check**, instead of sentences in a PR body:
   - `bin/red-check`: every test file a PR adds or changes must fail on the base commit.
     Language-agnostic; it needs one line saying how the repository runs named test files.
-  - `bin/record-check`: the PR names a record that parses, has its sections, and for tier 2
-    is approved on the base before code.
+  - `bin/record-check`: the PR declares tier 0 or 1, or names a record that parses, has its
+    sections, and for tier 2 is approved on the base before code.
 - **Short rules** (`RULES.md`, eight lines) and **one skill** (`skills/change`) that loads
   its references only when a step needs them.
 
@@ -113,8 +113,8 @@ that changes only the record (mode `approval`) must set `status: approved`; a PR
 changes anything else (mode `code`) must find the record on the base at tier 2 and approved,
 so a record cannot be raised to tier 2 in the same PR as the code, nor born `done`; a
 record-only PR may also set `abandoned`, at any tier. A code PR may not lower
-the tier the base recorded either; that takes a record-only PR. A body line `Tier: 0`
-passes with no record. It prints `tier=N record=PATH mode=approval|code`, and with
+the tier the base recorded either; that takes a record-only PR. A body line `Tier: 0` or
+`Tier: 1` passes with no record. It prints `tier=N record=PATH mode=approval|code`, and with
 `--github` writes all three to `$GITHUB_OUTPUT`; the workflow skips the red check for an
 approval PR, which has no tests to judge. `--json` prints status, tier, record, mode and the
 problems as one document.

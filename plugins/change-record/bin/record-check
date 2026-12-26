@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# record-check: a pull request names a valid change record, or declares itself tier 0.
+# record-check: a pull request names a valid change record, or declares a tier that needs none.
 #
 #   record-check [BASE..HEAD] [--body FILE] [--github]
 #
 # The record is the one a `Change: docs/changes/<id>.md` line in the PR body (--body FILE)
 # names, else the first record path mentioned in the body at a path boundary, else the one
 # record file added or changed in the range (README.md and TEMPLATE.md never count).
-# A body line `Tier: 0` passes with no record. The record is read at the head commit; its
+# A body line `Tier: 0` or `Tier: 1` passes with no record: only tier 2 needs one. The record is read at the head commit; its
 # frontmatter must carry id (equal to the file name), tier (0, 1 or 2) and status (open,
 # approved, done or abandoned); it must have the sections Goal, Probed facts, Decisions,
 # Tasks, Checks and Outcome, and for tier 2 also Problem, Requirements and "Options and
@@ -99,10 +99,12 @@ if [ -z "$record" ]; then
   while IFS= read -r p; do is_record_path "$p" && { record="$p"; break; }; done \
     < <(printf '%s\n' "$body" | grep -oE "(^|[^[:alnum:]_./-])$path_re" | sed -E 's#^[^d]*##' || true)
 fi
-tier0_declared=false
+declared=""
 # A here-string, not a pipe: under pipefail, grep -q quitting at its first match can kill the
 # writer with SIGPIPE and turn a match into a failure.
-grep -qiE '^[[:space:]]*\**tier\**[[:space:]]*:[[:space:]]*\**0\**[[:space:]]*$' <<< "$body" && tier0_declared=true
+for t in 1 0; do
+  grep -qiE "^[[:space:]]*\\**tier\\**[[:space:]]*:[[:space:]]*\\**$t\\**[[:space:]]*\$" <<< "$body" && declared="$t"
+done
 if [ -z "$record" ]; then
   changed=()
   # -z: git would otherwise C-quote a non-ASCII name under core.quotePath, and the quotes
@@ -113,8 +115,8 @@ if [ -z "$record" ]; then
   [ "${#changed[@]}" -eq 1 ] && record="${changed[0]}"
 fi
 if [ -z "$record" ]; then
-  $tier0_declared && finish 0 ""
-  problem "no change record: name docs/changes/<id>.md in the PR body (or change exactly one), or declare 'Tier: 0' for a change with no behaviour change"
+  [ -n "$declared" ] && finish "$declared" ""
+  problem "no change record: name docs/changes/<id>.md in the PR body (or change exactly one), or declare 'Tier: 0' (no behaviour change) or 'Tier: 1' (reverts cleanly, one PR, nobody else has to agree)"
   report
 fi
 case "$record" in *$'\n'*|*$'\r'*)
