@@ -411,13 +411,17 @@ gi="$(cat "$here/.gitignore")"; has "$gi" 'results/*'; has "$gi" '!results/*.jso
 echo "the tasks as Harbor tasks (record 2026-12-25-harbor-trial)"
 H="$here/harbor"; HT="$TMPROOT/harbor"
 bash "$H/build.sh" "$HT" > /dev/null 2>&1
-it "every outcome task is built, with its prompt, checks and reference patch unchanged"
+it "every outcome task is built, with its checks and reference patch unchanged, and its prompt less the one sentence that names a change record"
 same=0
 for t in names-file names-csv format-json repeat defect-whitespace; do
-  cmp -s "$here/tasks/$t/prompt.md" "$HT/tasks/$t/instruction.md" && cmp -s "$here/checks/$t/acceptance.py" "$HT/tasks/$t/tests/checks/$t/acceptance.py" \
+  [ "$(sed "s/Use the change record id \`2026-11-14-$t\`, that is \`docs\/changes\/2026-11-14-$t.md\`\. //" "$here/tasks/$t/prompt.md")" = "$(cat "$HT/tasks/$t/instruction.md")" ] && cmp -s "$here/checks/$t/acceptance.py" "$HT/tasks/$t/tests/checks/$t/acceptance.py" \
     && cmp -s "$here/checks/$t/probes.sh" "$HT/tasks/$t/tests/checks/$t/probes.sh" && cmp -s "$here/checks/$t/reference.patch" "$HT/tasks/$t/solution/fix.patch" && same=$((same+1))
 done
 assert_eq 5 "$same"
+it "no instruction asks for a change record, which everyday work no longer needs; the rest of each is still there"
+assert_eq "0 5 5" "$(cat "$HT"/tasks/*/instruction.md | grep -ciE 'change record|docs/changes') $(cat "$HT"/tasks/*/instruction.md | grep -c 'has no remote') $(cat "$HT"/tasks/*/instruction.md | grep -c 'The tests run with')"
+it "a task of Harbor's own keeps its prompt as it is"
+cmp -s "$H/tasks/invoice-refunds/prompt.md" "$HT/tasks/invoice-refunds/instruction.md" && ok || bad "invoice-refunds changed"
 it "the naive set differs from it only in the patch it applies"
 assert_eq "6 6" "$(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | wc -l | tr -d ' ') $(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | grep -c 'fix.patch')"
 it "what the agent's image is built from holds the scaffold and none of the checks"
