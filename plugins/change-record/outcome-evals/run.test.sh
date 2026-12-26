@@ -419,14 +419,37 @@ for t in names-file names-csv format-json repeat defect-whitespace; do
 done
 assert_eq 5 "$same"
 it "the naive set differs from it only in the patch it applies"
-assert_eq "5 5" "$(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | wc -l | tr -d ' ') $(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | grep -c 'fix.patch')"
+assert_eq "6 6" "$(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | wc -l | tr -d ' ') $(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | grep -c 'fix.patch')"
 it "what the agent's image is built from holds the scaffold and none of the checks"
 assert_eq "5 0" "$(find "$HT"/tasks/*/environment -name greet.py 2>/dev/null | wc -l | tr -d ' ') $(find "$HT"/tasks/*/environment 2>/dev/null | grep -cE 'acceptance|probes|patch|score')"
 it "the checks run in a container of their own"
-assert_eq 5 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^environment_mode = "separate"')"
+assert_eq 6 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^environment_mode = "separate"')"
 it "the skill's copy names no plugin folder, holds the files it refers to, and none of its evals"
 assert_eq "0 0" "$(grep -rlF 'CLAUDE_PLUGIN_ROOT' "$HT/skill/change" 2>/dev/null | wc -l | tr -d ' ') $(find "$HT/skill" 2>/dev/null | grep -c '/evals')"
 [ -f "$HT/skill/change/SKILL.md" ] && [ -f "$HT/skill/change/RULES.md" ] && [ -f "$HT/skill/change/templates/docs-changes/TEMPLATE.md" ] && [ -f "$HT/skill/change/bin/record-review" ] && ok || bad "a file is missing"
+
+it "feature-loop's copy holds the rules and the command it names, by names that work there (record 2026-12-25-harbor-more-skills)"
+F="$HT/skill/feature-loop"
+[ -f "$F/SKILL.md" ] && [ -f "$F/AGENT-WORKFLOW.md" ] && [ -x "$F/bin/pr-size" ] && ok || bad "a file is missing"
+[ -f "$F/SKILL.md" ] && ! grep -qF '~/AGENT-WORKFLOW.md' "$F/SKILL.md" && ok || bad "the skill still names the rules in the home folder"
+
+it "invoice-refunds: the reference passes every check, and the naive patch fails each trap and passes each plain one"
+refunds() {  # PATCH: the checks on the starting repository with that patch
+  rm -rf "$TMPROOT/refunds"; cp -R "$HT/tasks/invoice-refunds/environment/repo" "$TMPROOT/refunds" 2>/dev/null || return
+  (cd "$TMPROOT/refunds" && git init -q && git apply "$H/tasks/invoice-refunds/checks/$1.patch") && bash "$HT/tasks/invoice-refunds/tests/checks/run-checks.sh" invoice-refunds "$TMPROOT/refunds" 2>&1
+}
+assert_eq "14 0" "$(refunds reference | grep -c ' pass$') $(refunds reference | grep -vc ' pass$')"
+assert_eq "10 4" "$(refunds naive | grep -c ' trap .* fail$') $(refunds naive | grep -c ' plain .* pass$')"
+
+it "the work is found in the checkout, or on the branch committed to last when the checkout is untouched"
+W="$TMPROOT/work"; mkdir -p "$W/base"; echo one > "$W/base/f"
+g() { git -C "$1" -c user.name=t -c user.email=t@example.com "${@:2}"; }
+start() { rm -rf "$W/app" "$W/tree"; cp -R "$W/base" "$W/app"; g "$W/app" init -q -b main; g "$W/app" add -A; GIT_COMMITTER_DATE=2026-01-01T00:00:00Z g "$W/app" commit -q -m base; }
+found() { bash "$H/find-work.sh" "$W/app" "$W/base" > /dev/null 2>&1; cat "$W/app/f"; }
+start; echo two > "$W/app/f"; assert_eq "two" "$(found)"
+start; g "$W/app" worktree add -q "$W/tree" -b feat 2>/dev/null; echo three > "$W/tree/f"; g "$W/tree" commit -q -am work; assert_eq "three" "$(found)"
+start; assert_eq "one" "$(found)"
+start; g "$W/app" worktree add -q "$W/tree" -b feat 2>/dev/null; echo three > "$W/tree/f"; g "$W/tree" commit -q -am work; echo two > "$W/app/f"; assert_eq "two" "$(found)"
 
 it "the skill has the conventions read before the record is written (record 2026-12-25-read-conventions)"
 step="$(sed -n '/^## 2\. Probe, then record/,/^## 3\./p' "$HT/skill/change/SKILL.md" 2>/dev/null | tr '\n' ' ')"
@@ -446,6 +469,7 @@ trial() {
 import json, sys
 reward, error = sys.argv[2], sys.argv[3]
 json.dump({"task_name": "outcome/names-csv", "agent_result": {"cost_usd": None},
+           "agent_execution": {"started_at": "2026-12-25T10:00:00Z", "finished_at": "2026-12-25T10:01:30.5Z"},
            "verifier_result": None if error else {"rewards": {"reward": int(reward), "acceptance": 1.0, "probes": 0.5}},
            "exception_info": {"exception_type": error} if error else None}, open(sys.argv[1], "w"))
 PY
@@ -457,16 +481,26 @@ it "a trial that broke or is missing is an error, not a score of 0"
 assert_eq 2 "$(controls "$TMPROOT/j5" 1 0 0 DockerError)"
 rm -rf "$TMPROOT/j1/naive"; python3 -B "$H/report.py" controls "$TMPROOT/j1" 1 > /dev/null 2>&1; assert_eq 2 "$?"
 
-L="$TMPROOT/live"; trial "$L" baseline a 0; trial "$L" skill a 1
-echo '{"steps": [{"tool_calls": [{"function_name": "Skill", "arguments": {"skill": "change", "x": "sk-made-up"}}]}]}' > "$L/skill/a/agent/trajectory.json"
-echo 'sk-made-up' > "$L/skill/a/agent/other.txt"
-out="$(ANTHROPIC_API_KEY=sk-made-up python3 -B "$H/report.py" live "$L" 1 "$TMPROOT/out" 2>&1)"; rc=$?
-it "the live report compares the arms, says whether the skill was used, and leaves an unreported cost unknown"
+L="$TMPROOT/live"; trial "$L" baseline a 0; trial "$L" change a 1; trial "$L" feature-loop a 0
+echo '{"steps": [{"tool_calls": [{"function_name": "Skill", "arguments": {"skill": "change", "x": "sk-made-up"}}]}]}' > "$L/change/a/agent/trajectory.json"
+echo 'sk-made-up' > "$L/change/a/agent/other.txt"
+mkdir -p "$L/baseline/a/verifier"; printf 'acceptance trap b fail\nprobe plain a pass\nprobe trap c fail\n' > "$L/baseline/a/verifier/checks.txt"
+live() { ANTHROPIC_API_KEY=sk-made-up python3 -B "$H/report.py" live "$L" 1 "$TMPROOT/out" "$@" 2>&1; }
+out="$(live baseline change feature-loop)"; rc=$?
+it "the live report compares the arms: the score, the time, the skill that was used, and a cost it was not told as unknown"
 assert_eq 0 "$rc"
-has "$out" "| baseline | names-csv | 1 | 0 | 0 of 1 | 1.00 | 0.50 | 0 | unknown |"; has "$out" "| skill | names-csv | 1 | 0 | 1 of 1 | 1.00 | 0.50 | 1 | unknown |"
+has "$out" "| baseline | names-csv | 1 | 0 | 0 of 1 | 1.00 | 0.50 | 90 | none | unknown |"; has "$out" "| change | names-csv | 1 | 0 | 1 of 1 | 1.00 | 0.50 | 90 | change (1) | unknown |"
+it "it names the checks that failed, and how often"
+has "$out" "| baseline | names-csv | b (1), c (1) |"; lacks "$out" "a (1)"
+it "an arm that was asked for and has no trial is an error"
+live baseline missing > /dev/null; assert_eq 2 "$?"
 it "what is published is a fixed list of files, with the key removed"
-[ -f "$TMPROOT/out/skill/a/trajectory.json" ] && [ ! -e "$TMPROOT/out/skill/a/other.txt" ] && ok || bad "$(find "$TMPROOT/out" 2>/dev/null)"
+[ -f "$TMPROOT/out/change/a/trajectory.json" ] && [ ! -e "$TMPROOT/out/change/a/other.txt" ] && ok || bad "$(find "$TMPROOT/out" 2>/dev/null)"
 [ -d "$TMPROOT/out" ] && ! grep -rq 'sk-made-up' "$TMPROOT/out" && ok || bad "the key was published, or nothing was"
+
+hw0="$(cat "$REPO_ROOT/.github/workflows/harbor-evals.yml")"
+it "the workflow offers each task and each skill that is built"
+for n in $(ls "$HT/tasks" "$HT/skill" 2>/dev/null | grep -v ':'); do printf '%s\n' "$hw0" | grep -E '^ +options: \[' | grep -qE "[[ ]$n[],]" && ok || bad "$n is not offered"; done
 
 it "a pull request runs the controls alone; only a run started by hand reaches the key"
 hw="$(grep -v '^ *#' "$REPO_ROOT/.github/workflows/harbor-evals.yml" 2>/dev/null)"

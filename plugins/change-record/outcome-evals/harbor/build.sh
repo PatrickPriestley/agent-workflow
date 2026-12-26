@@ -1,39 +1,44 @@
 #!/usr/bin/env bash
 # build.sh DEST: write what Harbor needs from this repository's outcome evals.
-#   DEST/tasks   the five tasks, whose solution is the reference patch
+#   DEST/tasks   the five tasks and Harbor's own (harbor/tasks), whose solution is the reference patch
 #   DEST/naive   the same tasks, whose solution is the naive patch
-#   DEST/skill   the change skill as one self-contained folder, for harbor run --skill
+#   DEST/skill   the skills change and feature-loop, each one self-contained folder, for
+#                harbor run --skill
 # Prompts, checks and patches are copied as they are. Needs bash, git and python3.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "usage: build.sh DEST" >&2; exit 2; }
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-evals="$here/.."; plugin="$here/../.."
+evals="$here/.."; plugin="$here/../.."; root="$here/../../../.."
 [ ! -e "$1/tasks" ] || { echo "build: $1/tasks is already there" >&2; exit 2; }
-mkdir -p "$1/tasks" "$1/naive" "$1/skill/change"
+mkdir -p "$1/tasks" "$1/naive" "$1/skill/change" "$1/skill/feature-loop/bin"
 dest="$(cd "$1" && pwd)"
 base='python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30'
 
-for dir in "$evals"/tasks/*/; do
-  task="$(basename "$dir")"; out="$dest/tasks/$task"
-  mkdir -p "$out/environment/repo" "$out/tests/checks/$task" "$out/tests/base" "$out/solution"
+for dir in "$evals"/tasks/*/ "$here"/tasks/*/; do
+  task="$(basename "$dir")"; out="$dest/tasks/$task"; checks="$evals/checks/$task"
+  [ -d "$checks" ] || checks="$dir/checks"
+  mkdir -p "$out/environment/repo" "$out/tests/checks/$task" "$out/solution"
   cp "$dir/prompt.md" "$out/instruction.md"
-  (cd "$out/environment/repo" && bash "$evals/tasks/$task/scaffold.sh" > /dev/null && rm -rf .git)
-  cp "$out/environment/repo/greet.py" "$out/tests/base/"
+  if [ -d "$dir/repo" ]; then cp -R "$dir/repo/." "$out/environment/repo/"
+  else (cd "$out/environment/repo" && bash "$dir/scaffold.sh" > /dev/null && rm -rf .git); fi
+  find "$out/environment/repo" -name __pycache__ -prune -exec rm -rf {} +
+  cp -R "$out/environment/repo" "$out/tests/base"
   cp "$evals/checks/"{run-checks.sh,acceptance_runner.py,cli.py,probes.lib.sh} "$out/tests/checks/"
-  cp "$evals/checks/$task/"{acceptance.py,probes.sh} "$out/tests/checks/$task/"
-  cp "$here/score.py" "$out/tests/"
-  cp "$evals/checks/$task/reference.patch" "$out/solution/fix.patch"
+  cp "$checks/"{acceptance.py,probes.sh} "$out/tests/checks/$task/"
+  [ ! -f "$checks/program" ] || cp "$checks/program" "$out/tests/checks/$task/"
+  cp "$here/score.py" "$here/find-work.sh" "$out/tests/"
+  cp "$checks/reference.patch" "$out/solution/fix.patch"
   printf '#!/usr/bin/env bash\nset -e\ncd /app\ngit apply /solution/fix.patch\n' > "$out/solution/solve.sh"
 
   cat > "$out/task.toml" <<TOML
 schema_version = "1.4"
-artifacts = [{ source = "/app", exclude = [".git", "__pycache__"] }]
+artifacts = [{ source = "/app", exclude = ["__pycache__"] }]
 
 [task]
 name = "outcome/$task"
 
 [agent]
-timeout_sec = 600.0
+timeout_sec = 1200.0
 user = "agent"
 
 [verifier]
@@ -53,7 +58,7 @@ WORKDIR /app
 COPY repo/ ./
 RUN chown -R agent:agent /app
 USER agent
-RUN git init -q -b main && git add -A && git commit -q -m "greet: initial"
+RUN git init -q -b main && git add -A && git commit -q -m "initial"
 USER root
 DOCKER
 
@@ -64,30 +69,36 @@ FROM $base
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY . /tests/
-RUN cd /tests/base && git init -q -b main && git add -A \\
-  && git -c user.name=owner -c user.email=owner@example.com commit -q -m "greet: initial"
+RUN cp -R /tests/base /tests/base-files && cd /tests/base && git init -q -b main && git add -A \\
+  && git -c user.name=owner -c user.email=owner@example.com commit -q -m "initial"
 DOCKER
   cat > "$out/tests/test.sh" <<TEST
 #!/usr/bin/env bash
 set -euo pipefail
-rm -rf /app/.git && cp -R /tests/base/.git /app/.git
 mkdir -p /logs/verifier
+bash /tests/find-work.sh /app /tests/base-files
+rm -rf /app/.git && cp -R /tests/base/.git /app/.git
+(cd /app && export GIT_INDEX_FILE=/tmp/index && git add -A && git diff --cached HEAD) > /logs/verifier/work.patch
 bash /tests/checks/run-checks.sh $task /app | tee /logs/verifier/checks.txt
 python3 /tests/score.py < /logs/verifier/checks.txt > /logs/verifier/reward.json
 TEST
   chmod +x "$out/solution/solve.sh" "$out/tests/test.sh"
   cp -R "$out" "$dest/naive/$task"
-  cp "$evals/checks/$task/naive.patch" "$dest/naive/$task/solution/fix.patch"
+  cp "$checks/naive.patch" "$dest/naive/$task/solution/fix.patch"
 done
 
-# Harbor uploads one skill folder, not a plugin: the plugin's files that the skill names go
-# inside it, and the names are made relative.
+# Harbor uploads one skill folder, not a plugin: the files that a skill names go inside it, and
+# the names are made relative.
 skill="$dest/skill/change"
 cp "$plugin/skills/change/SKILL.md" "$plugin/RULES.md" "$skill/"
 cp -R "$plugin/skills/change/references" "$plugin/templates" "$plugin/bin" "$skill/"
 rm -f "$skill"/bin/*.test.sh
-python3 - "$skill" <<'PY'
+loop="$dest/skill/feature-loop"
+cp "$root/skills/feature-loop/SKILL.md" "$root/AGENT-WORKFLOW.md" "$loop/"
+cp "$root/bin/pr-size" "$loop/bin/"
+python3 - "$dest/skill" <<'PY'
 import pathlib, sys
 for page in pathlib.Path(sys.argv[1]).rglob("*.md"):
-    page.write_text(page.read_text(encoding="utf-8").replace("${CLAUDE_PLUGIN_ROOT}/", ""), encoding="utf-8")
+    text = page.read_text(encoding="utf-8").replace("${CLAUDE_PLUGIN_ROOT}/", "").replace("~/AGENT-WORKFLOW.md", "AGENT-WORKFLOW.md")
+    page.write_text(text.replace("Run `pr-size`", "Run this folder's `bin/pr-size`"), encoding="utf-8")
 PY
