@@ -297,7 +297,7 @@ record docs/changes/2026-11-07-y.md 1 open; commit "docs: record"
 out="$(bash "$RC" --body "$(body 'Change: docs/changes/2026-11-07-y.md')" 2>&1)"; assert_eq 0 "$?"; lacks "$out" "warning"
 it "chain: a path that only looks like a plan (in a URL, or not on a Plan: line) is not taken for one"
 repo c8; printf 'bye\n' >> lib.txt; commit "feat: x"
-out="$(bash "$RC" --body "$(body $'See docs/plans/2026-12-01-gone.md and Plan: https://example.com/docs/plans/2026-12-01-gone.md\n\nTier: 0')" 2>&1)"; assert_eq 0 "$?"
+out="$(bash "$RC" --body "$(body $'See docs/plans/2026-12-01-gone.md for more.\nPlan: https://example.com/docs/plans/2026-12-01-gone.md\n\nTier: 0')" 2>&1)"; assert_eq 0 "$?"
 
 printf 'passed=%d failed=%d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

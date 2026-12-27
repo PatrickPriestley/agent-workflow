@@ -6,7 +6,10 @@
 # The record is the one a `Change: docs/changes/<id>.md` line in the PR body (--body FILE)
 # names, else the first record path mentioned in the body at a path boundary, else the one
 # record file added or changed in the range (README.md and TEMPLATE.md never count).
-# A body line `Tier: 0` or `Tier: 1` passes with no record: only tier 2 needs one. The record is read at the head commit; its
+# A body line `Tier: 0` or `Tier: 1` passes with no record: only tier 2 needs one. A body line
+# `Plan: docs/plans/<name>.md` names the plan: it must be in the head commit, and so must the
+# spec a `Spec:` line in it names, and the intent an `Intent:` line in that spec names. A
+# tier 1 pull request that names neither a plan nor a record passes with a warning. The record is read at the head commit; its
 # frontmatter must carry id (equal to the file name), tier (0, 1 or 2) and status (open,
 # approved, done or abandoned); it must have the sections Goal, Probed facts, Decisions,
 # Tasks, Checks and Outcome, and for tier 2 also Problem, Requirements and "Options and
@@ -105,6 +108,27 @@ declared=""
 for t in 1 0; do
   grep -qiE "^[[:space:]]*\\**tier\\**[[:space:]]*:[[:space:]]*\\**$t\\**[[:space:]]*\$" <<< "$body" && declared="$t"
 done
+# ---- the chain -------------------------------------------------------------------------
+# AGENT-WORKFLOW.md, "The chain": the pull request says `Plan: <path>`, a plan `Spec: <path>`,
+# a spec `Intent: <path>`. Whatever is named must be in the head commit. named KEY DIR TEXT
+# prints the docs/DIR path on the first line of TEXT that starts with KEY:, however markdown
+# wraps either, and only at a path boundary, as for a record.
+named() {
+  printf '%s\n' "$3" | grep -iE "^[[:space:]>*_\`-]*$1[*_\`]*[[:space:]]*:" \
+    | grep -oE "(^|[^[:alnum:]_./-])docs/$2/[^][:space:]/\`*()<>\"'[]+\.md" | sed -E 's#^[^d]*##' | head -n1
+}
+plan="$(named plan plans "$body" || true)"
+if [ -n "$plan" ]; then
+  if ! plantext="$(git show "$head:$plan" 2>/dev/null)"; then
+    problem "the plan $plan is named in the PR body but not in the head commit"
+  elif spec="$(named spec specs "$plantext" || true)" && [ -n "$spec" ]; then
+    if ! spectext="$(git show "$head:$spec" 2>/dev/null)"; then
+      problem "$plan names the spec $spec, which is not in the head commit"
+    elif intent="$(named intent intent "$spectext" || true)" && [ -n "$intent" ]; then
+      git cat-file -e "$head:$intent" 2>/dev/null || problem "$spec names the intent $intent, which is not in the head commit"
+    fi
+  fi
+fi
 if [ -z "$record" ]; then
   changed=()
   # -z: git would otherwise C-quote a non-ASCII name under core.quotePath, and the quotes
@@ -115,7 +139,16 @@ if [ -z "$record" ]; then
   [ "${#changed[@]}" -eq 1 ] && record="${changed[0]}"
 fi
 if [ -z "$record" ]; then
-  [ -n "$declared" ] && finish "$declared" ""
+  if [ -n "$declared" ]; then
+    [ "${#problems[@]}" -eq 0 ] || report
+    # A routine change commits its plan. Not a failure: a change of words alone has none.
+    if [ "$declared" = 1 ] && [ -z "$plan" ] && ! $json; then
+      warning="this pull request names no plan: a routine change commits one and says 'Plan: docs/plans/<date>-<slug>.md' (AGENT-WORKFLOW.md, The chain)"
+      echo "record-check: warning: $warning" >&2
+      $github && echo "::warning::record-check: $warning"
+    fi
+    finish "$declared" ""
+  fi
   problem "no change record: name docs/changes/<id>.md in the PR body (or change exactly one), or declare 'Tier: 0' (no behaviour change) or 'Tier: 1' (reverts cleanly, one PR, nobody else has to agree)"
   report
 fi

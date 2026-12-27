@@ -16,6 +16,8 @@ It is the design in `docs/design/2026-11-07-one-record-sdlc.md` made concrete:
     Language-agnostic; it needs one line saying how the repository runs named test files.
   - `bin/record-check`: the PR declares tier 0 or 1, or names a record that parses, has its
     sections, and for tier 2 is approved on the base before code.
+    It also follows the chain: a `Plan:` line in the body, the `Spec:` line in that plan and
+    the `Intent:` line in that spec must each name a file in the head commit.
 - **Short rules** (`RULES.md`, eight lines) and **one skill** (`skills/change`) that loads
   its references only when a step needs them.
 
