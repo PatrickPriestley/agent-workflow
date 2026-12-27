@@ -314,5 +314,57 @@ while IFS= read -r subj; do
 done <<< "$subjects"
 [ -z "$refused" ] && ok || bad "refused:$refused"
 
+# agent-guard: the PreToolUse hook of .claude/settings.json (plan
+# docs/plans/2026-12-26-hooks-verifier.md). Its tests are here, with the other gate: a new
+# test file means recompiling the agents' allowlists.
+GUARD="$here/agent-guard"
+G="$TMPROOT/guarded"; git init -q "$G"; gitg() { git -C "$G" -c user.name=t -c user.email=t@t "$@"; }
+mkdir -p "$G/docs" "$G/bin" "$G/tests" "$G/.github/workflows"
+printf 'x\n' > "$G/bin/tool"; printf 'x\n' > "$G/bin/tool.test.sh"; printf 'x\n' > "$G/tests/test_a.py"; printf 'x\n' > "$G/docs/README.md"
+gitg add -A; gitg commit -qm "feat: base"
+guard() {  # TOOL KEY VALUE -> the hook's stderr; rc in $grc
+  gout="$(python3 -I -c 'import json,sys; print(json.dumps({"cwd": sys.argv[1], "hook_event_name": "PreToolUse", "tool_name": sys.argv[2], "tool_input": {sys.argv[3]: sys.argv[4]}}))' "$G" "$1" "$2" "$3" | "$GUARD" 2>&1 >/dev/null)"; grc=$?
+}
+it "guard: ordinary reads, edits and commands pass, silently"
+guard Read file_path "$G/bin/tool"; assert_eq "0:" "$grc:$gout"
+guard Edit file_path bin/tool; assert_eq "0:" "$grc:$gout"
+guard Bash command "bash bin/tool.test.sh && git status"; assert_eq "0:" "$grc:$gout"
+it "guard: a secret file is not read, written or printed"
+for f in .env .env.local config/prod.env.key deploy/id_rsa server.pem a/credentials.json; do guard Read file_path "$f"; [ "$grc" = 2 ] || bad "read of $f passed"; done; ok
+guard Write file_path "$G/.env"; assert_eq 2 "$grc"; assert_has "agent-guard: .env is a secret file" "$gout"
+guard Bash command "cat .env | head"; assert_eq 2 "$grc"
+guard Bash command "grep KEY= ./deploy/id_rsa"; assert_eq 2 "$grc"
+it "guard: what only looks like a secret passes"
+for f in .env.example docs/environment.md bin/probe-key deploy/id_rsa.pub src/token_utils.py; do guard Read file_path "$f"; [ "$grc" = 0 ] || bad "read of $f blocked: $gout"; done; ok
+guard Bash command "echo .environment && ls .envrc.d"; assert_eq 0 "$grc"
+it "guard: a generated file is not edited by hand, and the message names what generates it"
+guard Edit file_path docs/README.md; assert_eq 2 "$grc"; assert_has "bin/docs-index" "$gout"
+guard Write file_path "$G/.github/workflows/x.lock.yml"; assert_eq 2 "$grc"; assert_has "gh aw compile" "$gout"
+guard Read file_path docs/README.md; assert_eq 0 "$grc"
+it "guard: once the failing test is committed, that test is not edited until the code is"
+printf 'y\n' > "$G/bin/tool.test.sh"; gitg add -A; gitg commit -qm "test(tool): it says y"
+guard Edit file_path bin/tool.test.sh; assert_eq 2 "$grc"; assert_has "the failing test is committed" "$gout"
+guard Edit file_path bin/tool; assert_eq 0 "$grc"
+guard Edit file_path tests/test_a.py; assert_eq 0 "$grc"
+printf 'y\n' > "$G/bin/tool"; gitg add -A; gitg commit -qm "feat(tool): say y"
+guard Edit file_path bin/tool.test.sh; assert_eq 0 "$grc"
+it "guard: a test commit protects only test files"
+printf 'z\n' > "$G/bin/tool"; printf 'z\n' > "$G/tests/test_a.py"; gitg add -A; gitg commit -qm "test: z"
+guard Edit file_path bin/tool; assert_eq 0 "$grc"; guard MultiEdit file_path tests/test_a.py; assert_eq 2 "$grc"
+it "guard: AGENT_GUARD=off in the person's shell turns it off, and it never blocks on its own failure"
+gout="$(printf '{"cwd":"%s","tool_name":"Read","tool_input":{"file_path":".env"}}' "$G" | AGENT_GUARD=off "$GUARD" 2>&1)"; assert_eq "0:" "$?:$gout"
+gout="$(printf 'not json' | "$GUARD" 2>&1)"; assert_eq 0 "$?"
+gout="$(printf '{"cwd":"/nonexistent-dir","tool_name":"Edit","tool_input":{"file_path":"a.test.sh"}}' | "$GUARD" 2>&1)"; assert_eq 0 "$?"
+it "guard: the project settings run it before every read, edit and command, and keep what was there"
+python3 -I - "$here/../.claude/settings.json" <<'PY' && ok || bad "settings.json does not wire agent-guard as asked"
+import json, sys
+d = json.load(open(sys.argv[1]))
+pre = d["hooks"]["PreToolUse"]
+assert len(pre) == 1 and pre[0]["matcher"] == "Read|Edit|Write|MultiEdit|NotebookEdit|Bash", pre
+h = pre[0]["hooks"][0]
+assert h["type"] == "command" and h["command"] == '"$CLAUDE_PROJECT_DIR"/bin/agent-guard' and h["timeout"] == 5, h
+assert d["plansDirectory"] == "docs/plans" and "Stop" in d["hooks"] and "SessionEnd" in d["hooks"]
+PY
+
 printf 'passed=%d failed=%d\n' "$pass" "$fail"
 [ "$fail" = 0 ]
