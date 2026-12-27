@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""agent-guard: a PreToolUse hook that stops three honest mistakes before they happen.
+
+Wired in .claude/settings.json for Read, Edit, Write, MultiEdit, NotebookEdit and Bash. It
+reads the hook's JSON on stdin (cwd, tool_name, tool_input.file_path or .command) and exits 2,
+with the reason on stderr, to block the call; Claude Code gives the reason to the agent.
+
+  1. A secret file is not read, written or named in a command: .env and .env.<name> (but not
+     .env.example, .sample or .template), *.pem, *.key, *.p12, *.pfx, an SSH private key
+     (id_rsa, id_ed25519, ...; not its .pub) and credentials or credentials.json.
+     AGENT-WORKFLOW.md rule 5 says the same in words.
+  2. A generated file is not edited by hand: docs/README.md (bin/docs-index writes it) and
+     *.lock.yml (gh aw compile writes it from the .md beside it).
+  3. Once the failing test is committed, it is not edited until the code is: while the last
+     commit's subject is a `test:` commit, an edit to a test file that commit changed is
+     blocked. The next commit that is not a test commit lifts it.
+
+It guards edits made with the edit tools, and reads through Read or a command that names the
+file. A shell command can still write anything: red-check and record-check in CI are behind
+it. It fails open: on any error of its own, or outside a git repository, the call goes
+ahead. A person turns it off for a session with AGENT_GUARD=off in the shell that starts the
+agent.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+SECRET = re.compile(
+    r"(^|/)\.env(\.(?!example$|sample$|template$)[^/]+)?$|\.(pem|key|p12|pfx)$"
+    r"|(^|/)id_(rsa|dsa|ecdsa|ed25519)[^/.]*$|(^|/)credentials(\.json)?$")
+TEST = re.compile(r"(\.test\.(sh|js|cjs|mjs|ts)|_test\.(py|go)|\.spec\.(js|ts))$|(^|/)test_[^/]+\.py$")
+TEST_COMMIT = re.compile(r"^test(\([^)]+\))?!?: ")
+EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+
+
+def git(cwd, *args):
+    out = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True)
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def block(reason):
+    print(f"agent-guard: {reason}", file=sys.stderr)
+    return 2
+
+
+def main():
+    if os.environ.get("AGENT_GUARD") == "off":
+        return 0
+    event = json.load(sys.stdin)
+    cwd = event.get("cwd") or os.getcwd()
+    tool, args = event.get("tool_name", ""), event.get("tool_input") or {}
+
+    if tool == "Bash":
+        for word in re.split(r"""[\s"'=;|&<>()`]+""", args.get("command", "")):
+            if word and SECRET.search(word):
+                return block(f"{word} is a secret file: it is not read or sent anywhere. Use a made-up value, or ask the owner.")
+        return 0
+
+    path = args.get("file_path") or args.get("notebook_path")
+    if not path:
+        return 0
+    if SECRET.search(path.replace(os.sep, "/")):
+        return block(f"{os.path.basename(path)} is a secret file: it is not read or written. Use a made-up value, or ask the owner.")
+    if tool not in EDITS:
+        return 0
+
+    root = git(cwd, "rev-parse", "--show-toplevel")
+    if root is None:
+        return 0
+    full = os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path))
+    rel = os.path.relpath(full, os.path.realpath(root)).replace(os.sep, "/")
+    if rel == "docs/README.md":
+        return block("docs/README.md is generated: change the pages under docs/ and run bin/docs-index.")
+    if rel.endswith(".lock.yml"):
+        return block(f"{rel} is compiled: change the .md beside it and run gh aw compile.")
+    if TEST.search(rel) and TEST_COMMIT.match(git(root, "log", "-1", "--format=%s") or ""):
+        changed = (git(root, "show", "--name-only", "--format=", "HEAD") or "").splitlines()
+        if rel in changed:
+            head = git(root, "rev-parse", "--short", "HEAD")
+            return block(f"the failing test is committed ({head}), so {rel} does not change until the code is committed: "
+                         "make it pass without editing it. If the test itself is wrong, say why and amend the test commit.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:  # a broken guard must not stop the work
+        sys.exit(0)
