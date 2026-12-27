@@ -31,7 +31,7 @@
     },
     {
       "path": "**/*",
-      "rule": "This repository follows AGENT-WORKFLOW.md. In addition to defects, report:\n- A new call to something outside the repository (an API method, CLI flag, protocol message, file format) whose exact request this change does not show being checked against the real system.\n- A new or changed guard with no test in the change that fails when it is removed.\n- AI attribution in a file: Co-Authored-By lines for an AI, Claude-Session links, \"Generated with\" footers.\n- Secret values, or deleted files, data or migrations.",
+      "rule": "This repository follows AGENT-WORKFLOW.md. In addition to defects, report:\n- A new call to something outside the repository (an API method, CLI flag, protocol message, file format) whose exact request this change does not show being checked against the real system.\n- A new or changed guard with no test in the change that fails when it is removed.\n- AI attribution in a file: Co-Authored-By lines for an AI, Claude-Session links, \"Generated with\" footers.\n- Secret values, or deleted files, data or migrations.\nGrade each finding as REVIEW.md says. Important: it would break behaviour, leak data or a secret, or break a rule in AGENT-WORKFLOW.md. Nit: everything else, at most five a review, the five that matter most.",
       "merge_system_rule": true
     }
   ]

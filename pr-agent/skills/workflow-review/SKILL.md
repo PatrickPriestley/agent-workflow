@@ -13,6 +13,12 @@ it happened elsewhere.
 Report each finding with the rule it breaks and the file, or "PR description". Skip a check
 that does not apply, such as tests for a change to documentation only.
 
+Grade each finding as `REVIEW.md` at the repository root says. **Important**: it would break
+behaviour, leak data or a secret, or break a rule here. **Nit**: everything else, at most five
+a review, the five that matter most; say how many you left out. Do not review generated files
+(`docs/README.md`, `*.lock.yml`, `*.jsonl`, `*.patch`). A finding never approves or blocks: the
+code owner decides.
+
 ## 1. Probe before you assert
 
 For each new call to something outside the repository (an API method, CLI, protocol message,
@@ -61,3 +67,10 @@ For a change in behaviour, the PR description should contain:
   type from build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test.
 - No AI attribution anywhere in the diff, the commit messages or the description:
   `Co-Authored-By` lines for an AI, `Claude-Session` links, "Generated with" footers.
+
+## 7. The plan
+
+- If the description names a plan (`Plan: docs/plans/...`) and the diff holds it, read the
+  plan's tasks against the diff. A task the diff does not do, or a change the plan does not
+  mention, is a finding. So is a plan whose proof the description does not show.
+- A change in behaviour whose description names neither a plan nor a change record is a nit.
