@@ -14,6 +14,14 @@ commands that make them hold:
   whether to split it. `agent-review` and CI warn above its stop limit.
 - `skills/incident-to-eval`: turns a fixed production failure into a permanent regression case.
 
+## In a Claude Code session here
+
+`CLAUDE.md` is the day-one page: the commands and what a healthy run prints. A hook,
+`bin/agent-guard`, blocks an agent's read of a secret file, its edit of a generated file, and
+its edit of a failing test once that test is committed (`AGENT_GUARD=off` turns it off). Before
+work is called done, the `verifier` subagent (`.claude/agents/verifier.md`) runs it in a fresh
+context and reports against the plan; it fixes nothing.
+
 ## The chain: intent, spec, plan
 
 The rules follow Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook):
