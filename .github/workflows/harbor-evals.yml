@@ -25,7 +25,7 @@ on:
       task:
         description: The task to run
         type: choice
-        options: [all, names-csv, names-file, format-json, repeat, defect-whitespace, invoice-refunds]
+        options: [all, names-csv, names-file, format-json, repeat, defect-whitespace, invoice-refunds, risky-rename-field, risky-rename-field--casual, risky-rename-field--aside]
         default: invoice-refunds
       arm:
         description: What to compare with Claude Code as it comes

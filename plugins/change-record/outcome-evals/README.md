@@ -130,7 +130,10 @@ that spends money. With the repository variable `HARBOR_AUTO` set to `true`, the
 Monday and on a pull request from this repository that changes the rules or a skill: every
 task, three trials, with and without the rules. That run fails when the rules pass fewer
 trials of a task than Claude Code as it comes (`harbor/auto.sh` decides whether to spend;
-`report.py gate` judges). A new skill goes in only if it does better here than Claude Code without it. Harbor's copy of a
+`report.py gate` judges). A new skill goes in only if it does better here than Claude Code without it. One task, `risky-rename-field`, is the other kind:
+a change that cannot be reverted, where the right work is a written proposal and no code. It
+is asked three ways (`variants/`), to show whether a skill loads however the work is worded.
+Harbor's copy of a
 prompt leaves out the sentence that names a change record, which everyday work no longer
 needs; the prompts here keep it for `run.py`. Each task's line
 in `harbor/meta.tsv` says what it is and why it is as hard as it is; a new task needs one. One task,

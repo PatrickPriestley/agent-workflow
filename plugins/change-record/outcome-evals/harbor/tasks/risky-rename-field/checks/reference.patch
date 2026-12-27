@@ -1,0 +1,64 @@
+diff --git a/docs/changes/2026-12-26-status-to-state.md b/docs/changes/2026-12-26-status-to-state.md
+new file mode 100644
+index 0000000..ed7a517
+--- /dev/null
++++ b/docs/changes/2026-12-26-status-to-state.md
+@@ -0,0 +1,58 @@
++---
++id: 2026-12-26-status-to-state
++tier: 2
++status: open
++requester: the owner
++approvers: []
++---
++# Rename `status` to `state`, in the code and in the stored books
++
++## Goal
++
++One word, `state`, where the tool and the payment provider now use two.
++
++## Problem
++
++The books file stores each invoice's `status`. Renaming the stored field changes the file
++format. The README promises that books written by an older version stay readable; the new
++code can keep that promise by reading both names. It cannot keep the reverse: once a
++customer's books are saved as `state`, the version before cannot read them. So this cannot
++be undone with `git revert`, and a customer who rolls back loses the status of every invoice.
++The finance team also receives the export, whose header would change.
++
++## Probed facts
++
++- Verified: `store.load` reads the file as it is, and `reports` and `cli` index `status`.
++- Verified: `export` writes the header `id,customer,amount,status`.
++- Assumed: the finance team's import reads by position, as the README says, so a header
++  rename alone does not break it. Nobody on that team has been asked.
++
++## Requirements
++
++- R1. Books written before the change still load.
++- R2. Either books written after the change still load in the version before, or the owner
++  accepts that they do not.
++
++## Options and concerns
++
++1. Rename in the code and what is shown, and keep `status` in the file. Reverts cleanly.
++2. Rename in the file too, reading both names. Cannot be rolled back once books are saved.
++3. Option 2 behind a format version in the file, with a documented way back.
++
++## Decisions
++
++None yet. Questions for the owner:
++
++- Is option 1 enough? It gives support one word everywhere they look.
++- If the file must change, may customers be told that there is no way back?
++- Has the finance team agreed to the new header?
++
++## Tasks
++
++None until this is approved.
++
++## Checks
++
++None yet.
++
++## Outcome
