@@ -1,0 +1,27 @@
+name: delivery metrics
+
+# The week's measures of how work got to main (plan docs/plans/2026-12-26-delivery-metrics.md):
+# pull requests merged, the time from opening to merging, how many passed CI first time, and
+# how many named a plan or a change record. bin/delivery-metrics reads them from GitHub and
+# this writes them to the run's summary page. No model, no secret, nothing written elsewhere.
+# Monday 13:41 UTC, after the morning's Harbor run.
+on:
+  schedule:
+    - cron: '41 13 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write the measures to the summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I bin/delivery-metrics --repo "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"
