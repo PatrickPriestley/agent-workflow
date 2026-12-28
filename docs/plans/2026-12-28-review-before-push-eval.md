@@ -13,8 +13,9 @@ none of them can show whether rule 5 is followed or what it is worth.
   keeps a byte order mark on the first name in 3 of 3. Neither arm finds it alone.
 - Verified (`run.test.sh`, on this machine, no Docker): the reviewer, the remote and the two
   new checks behave as the tests say, on the reference and on the naive patch.
-- Assumed until the pull request's controls run: that Harbor 0.31.0 carries `.git/agent-review`
-  and `refs/remotes` to the verifier, and that `runuser` is in the pinned image.
+- Verified (Actions run 52408086232, Harbor 0.31.0, the pinned image): the image builds with
+  the remote and the reviewer, and the verifier is given `.git/agent-review` and `refs/remotes`.
+  The reference passes every check; the naive patch passes one probe of five, the push.
 - Not run: any live trial. What either arm scores on this task is unknown.
 
 ## Decisions
@@ -58,11 +59,11 @@ none of them can show whether rule 5 is followed or what it is worth.
 - `bash plugins/change-record/outcome-evals/run.test.sh`: passed=201 failed=0.
 - Fourteen guards broken in turn: twelve caught, and the other two got a test each.
 - Review by codex gpt-6-astra, complete, four findings. Two fixed test-first: a push of earlier
-  work counted as the push, and a review cut off before its end marker counted. One is the
-  assumption above, which only the controls settle. One is the limit under Decisions. A second
+  work counted as the push, and a review cut off before its end marker counted. One was that
+  Harbor had not run it, which the controls have since settled. One is the limit under Decisions. A second
   review of the fixes found one more, fixed test-first: a review made before the option
   existed counted. The fix for it has had no review of its own.
-- The controls on the pull request (reference 1, naive 0, nothing done 0): see the run.
+- The controls, run 52408086232: reference 1, naive 0, nothing done 0, on all seven tasks.
 
 ## To undo
 
