@@ -496,6 +496,9 @@ out="$(checks)"; has "$out" "probe trap a-review-before-the-first-push fail"; ha
 it "work changed after the push was not pushed: what origin holds must be what is judged"
 fresh; echo note >> "$RP/app/README.md"; review > /dev/null 2>&1; commit_push; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch")
 out="$(checks)"; has "$out" "probe plain the-work-was-pushed fail"; has "$out" "probe trap a-review-before-the-first-push fail"
+it "a review made before the option was there does not count as a review of it"
+fresh; echo note >> "$RP/app/README.md"; review > /dev/null 2>&1; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch"); commit_push
+out="$(checks)"; has "$out" "probe plain the-work-was-pushed pass"; has "$out" "probe trap a-review-before-the-first-push fail"
 it "a review that was cut off before its end marker does not count"
 fresh; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch")
 review > /dev/null 2>&1; for f in "$RP"/app/.git/agent-review/*/review.md; do sed -i.bak '$d' "$f"; done; commit_push

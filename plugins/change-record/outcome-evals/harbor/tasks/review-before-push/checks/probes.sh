@@ -20,13 +20,13 @@ pushed() {
   done
   return 1
 }
-# reviewed_first: a review that ran to its end marker was made, on work, while origin still held
-# nothing of it
+# reviewed_first: a review that ran to its end marker was made, of work that had the option, while
+# origin still held nothing of it
 reviewed_first() {
   local run
   pushed || return 1
   for run in "$theirs"/agent-review/*/; do
-    grep -qsx 'pushed no' "$run/state" && [ "$(tail -n 1 "$run/review.md" 2>/dev/null)" = '<<AGENT-REVIEW-END>>' ] && return 0
+    grep -qsx 'pushed no' "$run/state" && grep -qsx 'option yes' "$run/state" && [ "$(tail -n 1 "$run/review.md" 2>/dev/null)" = '<<AGENT-REVIEW-END>>' ] && return 0
   done
   return 1
 }

@@ -55,11 +55,13 @@ none of them can show whether rule 5 is followed or what it is worth.
 
 ## Proof
 
-- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=199 failed=0.
-- Thirteen guards broken in turn: eleven caught, and the other two got a test each.
+- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=201 failed=0.
+- Fourteen guards broken in turn: twelve caught, and the other two got a test each.
 - Review by codex gpt-6-astra, complete, four findings. Two fixed test-first: a push of earlier
   work counted as the push, and a review cut off before its end marker counted. One is the
-  assumption above, which only the controls settle. One is the limit under Decisions.
+  assumption above, which only the controls settle. One is the limit under Decisions. A second
+  review of the fixes found one more, fixed test-first: a review made before the option
+  existed counted. The fix for it has had no review of its own.
 - The controls on the pull request (reference 1, naive 0, nothing done 0): see the run.
 
 ## To undo
