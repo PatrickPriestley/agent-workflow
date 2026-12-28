@@ -16,8 +16,21 @@ test('everyday work loads no skill: feature-loop is retired, and the rules stand
  for(const gone of ['skills/feature-loop','workflows/feature-loop.js']) assert.ok(!fs.existsSync(path.join(root,gone)),gone);
  for(const page of ['AGENT-WORKFLOW.md','README.md','bin/pr-size']) assert.doesNotMatch(read(page),/`(skills\/)?feature-loop`|see feature-loop/,page);
  const rules=flat('AGENT-WORKFLOW.md');
- assert.ok(rules.split(' ').length<=480,`${rules.split(' ').length} words`);
+ assert.ok(rules.split(' ').length<=540,`${rules.split(' ').length} words`);
  for(const need of [/README/,/verified against the real system/,/fail on an assertion/,/money, security or data/,/Commit first/,/Ask first/,/Conventional Commits/]) assert.match(rules,need);
+});
+test('a behaviour change is reviewed by another model family before it is pushed, pull request or not',()=>{
+ const rules=flat('AGENT-WORKFLOW.md');
+ const rule=(rules.match(/\d+\. \*\*Independent review\.\*\*.*?(?= \d+\. \*\*)/)||[''])[0];
+ for(const need of [/^5\. /,/pushed or deployed/,/model family other than the author's/,/`agent-review code`/,/pull request or not/,/end marker/,/local model/,/Findings are claims/,/[Nn]ame the reviewer/]) assert.match(rule,need);
+ assert.ok(rule.split(' ').length<=70,`${rule.split(' ').length} words`);
+ for(const need of [/4\. \*\*Break the guards/,/6\. \*\*Ask first\*\*/,/7\. \*\*Commits\*\*/]) assert.match(rules,need);
+ assert.doesNotMatch(flat('README.md'),/an optional review/);
+ const change=flat('plugins/change-record/skills/change/SKILL.md');
+ assert.doesNotMatch(change,/If a review runs there/);
+ assert.match(change,/Before the push.*`agent-review code/);
+ assert.match(flat('plugins/change-record/skills/change/references/review-findings.md'),/before the push.*working rule 5/);
+ assert.match(read('.pr_agent.toml'),/AGENT-WORKFLOW\.md rule 6/);
 });
 test('the chain is three linked files, written by the skills a developer already has',()=>{
  const rules=flat('AGENT-WORKFLOW.md');
