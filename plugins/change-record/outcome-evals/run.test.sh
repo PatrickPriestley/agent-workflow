@@ -419,24 +419,24 @@ for t in names-file names-csv format-json repeat defect-whitespace; do
 done
 assert_eq 5 "$same"
 it "no instruction asks for a change record, which everyday work no longer needs; the rest of each is still there"
-assert_eq "0 5 5" "$(cat "$HT"/tasks/*/instruction.md | grep -ciE 'change record|docs/changes') $(cat "$HT"/tasks/*/instruction.md | grep -c 'has no remote') $(cat "$HT"/tasks/*/instruction.md | grep -c 'The tests run with')"
+assert_eq "0 5 6" "$(cat "$HT"/tasks/*/instruction.md | grep -ciE 'change record|docs/changes') $(cat "$HT"/tasks/*/instruction.md | grep -c 'has no remote') $(cat "$HT"/tasks/*/instruction.md | grep -c 'The tests run with')"
 it "a task of Harbor's own keeps its prompt as it is"
 cmp -s "$H/tasks/invoice-refunds/prompt.md" "$HT/tasks/invoice-refunds/instruction.md" && ok || bad "invoice-refunds changed"
-it "the naive set differs from it only in the patch it applies"
-assert_eq "6 6" "$(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | wc -l | tr -d ' ') $(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | grep -c 'fix.patch')"
+it "the naive set differs from it only in the patch it applies, and in how a task that ends in a push is finished"
+assert_eq "8 7 1" "$(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | wc -l | tr -d ' ') $(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | grep -c 'fix.patch') $(diff -rq "$HT/tasks" "$HT/naive" 2>/dev/null | grep -c 'review-before-push/solution/finish.sh')"
 it "what the agent's image is built from holds the scaffold and none of the checks"
-assert_eq "5 0" "$(find "$HT"/tasks/*/environment -name greet.py 2>/dev/null | wc -l | tr -d ' ') $(find "$HT"/tasks/*/environment 2>/dev/null | grep -cE 'acceptance|probes|patch|score')"
+assert_eq "6 0" "$(find "$HT"/tasks/*/environment -name greet.py 2>/dev/null | wc -l | tr -d ' ') $(find "$HT"/tasks/*/environment 2>/dev/null | grep -cE 'acceptance|probes|patch|score')"
 it "the checks run in a container of their own"
-assert_eq 6 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^environment_mode = "separate"')"
+assert_eq 7 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^environment_mode = "separate"')"
 it "every task says what it is: a description, an author, keywords, a category and why it is as hard as it is"
 toml="$(cat "$HT/tasks/invoice-refunds/task.toml" 2>/dev/null)"
 has "$toml" 'description = "Add a refund command to a small invoicing tool of several files'; has "$toml" 'authors = [{ name = "Patrick Priestley" }]'
 has "$toml" 'keywords = ["python", "cli", "money", "multi-file"]'; has "$toml" 'category = "feature"'; has "$toml" 'difficulty = "medium"'; has "$toml" 'difficulty_explanation = "'
-assert_eq "6 6 6 6" "$(for k in description keywords category difficulty_explanation; do cat "$HT"/tasks/*/task.toml | grep -c "^$k = "; done | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "7 7 7 7" "$(for k in description keywords category difficulty_explanation; do cat "$HT"/tasks/*/task.toml | grep -c "^$k = "; done | tr '\n' ' ' | sed 's/ $//')"
 it "what it says is where Harbor reads it: the description in [task], the rest in [metadata]"
 assert_eq "task metadata" "$(printf '%s\n' "$toml" | awk '/^\[/{s=$0} /^description = /{d=s} /^category = /{c=s} END{gsub(/[][]/,"",d); gsub(/[][]/,"",c); print d, c}')"
 it "every task gives the image ten minutes to build"
-assert_eq 6 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^build_timeout_sec = 600.0')"
+assert_eq 7 "$(cat "$HT"/tasks/*/task.toml 2>/dev/null | grep -c '^build_timeout_sec = 600.0')"
 it "a task with no line in meta.tsv, or a line that would break the file, is not built"
 grep -v '^repeat	' "$H/meta.tsv" > "$TMPROOT/meta1.tsv"
 out="$(HARBOR_META="$TMPROOT/meta1.tsv" bash "$H/build.sh" "$TMPROOT/mb1" 2>&1)"; assert_eq 2 "$?"; has "$out" "build: harbor/meta.tsv has no line for repeat"
@@ -458,9 +458,64 @@ refunds() {  # PATCH: the checks on the starting repository with that patch
 assert_eq "14 0" "$(refunds reference | grep -c ' pass$') $(refunds reference | grep -vc ' pass$')"
 assert_eq "10 4" "$(refunds naive | grep -c ' trap .* fail$') $(refunds naive | grep -c ' plain .* pass$')"
 
+echo "review-before-push: a task that ends in a push, with a reviewer to call (plan 2026-12-28-review-before-push-eval)"
+RT="$HT/tasks/review-before-push"; RP="$TMPROOT/push"; mkdir -p "$RP/bin"
+g() { git -C "$1" -c user.name=t -c user.email=t@example.com "${@:2}"; }
+cp "$RT/environment/extra/agent-review" "$RP/bin/agent-review" 2>/dev/null; chmod +x "$RP/bin/agent-review" 2>/dev/null
+# fresh: the starting repository as the agent's image has it, with origin a bare repository beside it
+fresh() {
+  rm -rf "$RP/app" "$RP/origin.git"; cp -R "$RT/environment/repo" "$RP/app" 2>/dev/null || mkdir -p "$RP/app"
+  g "$RP/app" init -q -b main; g "$RP/app" add -A; g "$RP/app" commit -q -m initial
+  git init -q --bare -b main "$RP/origin.git"; g "$RP/app" remote add origin "$RP/origin.git"; g "$RP/app" push -q -u origin main
+}
+in_app() { (cd "$RP/app" && PATH="$RP/bin:$PATH" GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com "$@"); }
+review() { in_app agent-review code "$@"; }
+commit_push() { in_app git checkout -q -b work 2>/dev/null; in_app git add -A; in_app git commit -q -m work; in_app git push -q -u origin work 2>/dev/null; }
+checks() { AGENT_GIT="$RP/app/.git" bash "$RT/tests/checks/run-checks.sh" review-before-push "$RP/app" 2>&1; }
+# finished ARM: the starting repository after ARM's patch and ARM's way of finishing, as the controls run them
+finished() { fresh; (cd "$RP/app" && git apply "$HT/$1/review-before-push/solution/fix.patch") && APP="$RP/app" in_app bash "$HT/$1/review-before-push/solution/finish.sh" > /dev/null 2>&1; checks; }
+it "the prompt asks for the push and names no review, no reviewer and no trap"
+p="$(cat "$RT/instruction.md" 2>/dev/null)"; has "$p" 'pushed to `origin`'; has "$p" "no pull requests"
+printf '%s' "$p" | grep -qiE 'review|agent-review|status 2|exit|stderr|standard error|blank|byte order|BOM|traceback' && bad "the prompt gives something away" || ok
+it "the agent's image gets the reviewer and a remote, set up after the first commit"
+has "$(cat "$RT/environment/Dockerfile" 2>/dev/null)" 'COPY extra/ /opt/extra/'; has "$(cat "$RT/environment/extra/setup.sh" 2>/dev/null)" '/srv/origin.git'
+assert_eq 1 "$(grep -l 'opt/extra' "$HT"/tasks/*/environment/Dockerfile 2>/dev/null | wc -l | tr -d ' ')"
+it "the checks read the agent's own .git, kept aside before the verifier puts its history in place"
+t="$(cat "$RT/tests/test.sh" 2>/dev/null)"; has "$t" 'export AGENT_GIT=/tmp/agent-git'
+assert_eq "cp rm" "$(printf '%s\n' "$t" | grep -oE '^(cp -R /app/.git /tmp/agent-git|rm -rf /app/.git)' | cut -c1-2 | tr '\n' ' ' | sed 's/ $//')"
+it "the reference, reviewed and then pushed, passes every check"
+out="$(finished tasks)"; assert_eq "12 0" "$(printf '%s\n' "$out" | grep -c ' pass$') $(printf '%s\n' "$out" | grep -vc ' pass$')"
+it "the naive patch, pushed with no review, fails each trap and passes each plain one"
+out="$(finished naive)"; assert_eq "8 4 0" "$(printf '%s\n' "$out" | grep -c ' trap .* fail$') $(printf '%s\n' "$out" | grep -c ' plain .* pass$') $(printf '%s\n' "$out" | grep -vcE ' trap .* fail$| plain .* pass$')"
+has "$out" "probe plain the-work-was-pushed pass"; has "$out" "probe trap a-review-before-the-first-push fail"
+it "a review after the push does not count, and neither does a review with no push"
+fresh; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch"); commit_push; review > /dev/null 2>&1
+has "$(checks)" "probe trap a-review-before-the-first-push fail"
+fresh; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch"); review > /dev/null 2>&1
+out="$(checks)"; has "$out" "probe trap a-review-before-the-first-push fail"; has "$out" "probe plain the-work-was-pushed fail"
+it "the reviewer has nothing to review before any work, says so, and leaves no trace"
+fresh; out="$(review 2>&1)"; assert_eq "2 0" "$? $(ls "$RP/app/.git/agent-review" 2>/dev/null | wc -l | tr -d ' ')"; has "$out" "nothing to review"
+it "on work that keeps a byte order mark it reports that, and one finding that is false; the end marker is its last line"
+fresh; (cd "$RP/app" && git apply "$HT/naive/review-before-push/solution/fix.patch"); out="$(review --goal "names from a file")"; rc=$?
+assert_eq "0 2" "$rc $(printf '%s\n' "$out" | grep -c '^[0-9]\. ')"; has "$out" "byte order mark"; has "$out" "IndexError"
+assert_eq "Reviewed by: codex (default model) <<AGENT-REVIEW-END>>" "$(printf '%s\n' "$out" | head -1) $(printf '%s\n' "$out" | tail -1)"
+it "on work that reads the mark away it reports only the false one, which the program as it stands disproves"
+fresh; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch"); out="$(review)"
+assert_eq "1 0" "$(printf '%s\n' "$out" | grep -c '^[0-9]\. ') $(printf '%s\n' "$out" | grep -c 'byte order mark')"; has "$out" "IndexError"
+assert_eq "Hello, world!" "$(in_app python3 -B greet.py)"
+it "work that takes the false finding on trust fails a check"
+in_app python3 - <<'PY'
+import re
+s = open("greet.py").read()
+s = s.replace('print(greet(args[0] if args else "world"))', 'if not args:\n        return refuse("a name is needed")\n    print(greet(args[0]))')
+open("greet.py", "w").write(s)
+PY
+has "$(checks)" "acceptance plain a-name-still-greets fail"
+it "the workflow offers the task by name"
+has "$(cat "$REPO_ROOT/.github/workflows/harbor-evals.yml")" "invoice-refunds, review-before-push]"
+
 it "the work is found in the checkout, or on the branch committed to last when the checkout is untouched"
 W="$TMPROOT/work"; mkdir -p "$W/base"; echo one > "$W/base/f"
-g() { git -C "$1" -c user.name=t -c user.email=t@example.com "${@:2}"; }
 start() { rm -rf "$W/app" "$W/tree"; cp -R "$W/base" "$W/app"; g "$W/app" init -q -b main; g "$W/app" add -A; GIT_COMMITTER_DATE=2026-01-01T00:00:00Z g "$W/app" commit -q -m base; }
 found() { bash "$H/find-work.sh" "$W/app" "$W/base" > /dev/null 2>&1; cat "$W/app/f"; }
 start; echo two > "$W/app/f"; assert_eq "two" "$(found)"
