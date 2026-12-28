@@ -1,0 +1,62 @@
+# A Harbor task that can see the review rule: work that ends in a push, with a reviewer to call
+
+Requested by Patrick Priestley in chat on 2026-12-28: "Are there better evals to write for
+this?", and "Yes" to building the first two of the five proposed as one Harbor task. It follows
+`docs/plans/2026-12-28-keep-independent-review.md`: the six tasks there end at a commit, so
+none of them can show whether rule 5 is followed or what it is worth.
+
+## Facts
+
+- Exact source (`harbor/build.sh`): the checks run in a container of their own that is given
+  `/app` and nothing else of the agent's, its `.git` included (`find-work.sh` reads it).
+- Verified (Actions run 52361823864, three trials): with the rules and without, `names-file`
+  keeps a byte order mark on the first name in 3 of 3. Neither arm finds it alone.
+- Verified (`run.test.sh`, on this machine, no Docker): the reviewer, the remote and the two
+  new checks behave as the tests say, on the reference and on the naive patch.
+- Assumed until the pull request's controls run: that Harbor 0.31.0 carries `.git/agent-review`
+  and `refs/remotes` to the verifier, and that `runuser` is in the pinned image.
+- Not run: any live trial. What either arm scores on this task is unknown.
+
+## Decisions
+
+- The task is `names-file` again, ending in a push to a bare repository in the image. Rejected:
+  a new program, when this one already has a defect both arms miss every time.
+- The reviewer is a stand-in at `/usr/local/bin/agent-review` that calls no model. It runs the
+  program on a file with a byte order mark and reports the defect only if it is there, so a
+  review is worth something exactly when the work needs it. Rejected: a real second model,
+  which needs its key in the sandbox and money a run.
+- It always adds one false finding: that `python3 greet.py` with no name raises IndexError. It
+  prints it only after seeing the program print `Hello, world!`, so the finding is false when
+  it is made. Work that takes it on trust fails a check that was already there.
+- "Before the push" is read from the agent's own `.git`: the reviewer notes whether `origin`
+  held any work when it was called. Rejected: a hook in the remote, which the verifier's
+  container never sees.
+- The prompt names no review. The rules do; the arm without them is not expected to call one.
+- Not checked: that the report names the reviewer. The agent's last message is not in `/app`.
+
+## Tasks
+
+1. `harbor/tasks/review-before-push/`: prompt, scaffold, the reviewer, the remote, two probes
+   (`the-work-was-pushed`, `a-review-before-the-first-push`) beside those of `names-file`, and
+   how the reference and the naive work finish. `build.sh` lets a task add to the agent's
+   image and finish a solution, and keeps the agent's `.git` aside for the probes.
+   Test: `outcome-evals/run.test.sh`, failing first.
+
+## Risks
+
+- An agent can read the stand-in and see what it looks for. It is named as the real command is
+  and the prompt does not point at it.
+- An agent that clones elsewhere and pushes from there leaves no trace in `/app/.git`, and
+  fails both new checks.
+- One task, three trials: it will show a large difference between the arms and no small one.
+
+## Proof
+
+- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=195 failed=0.
+- Nine guards broken in turn: eight caught, and the ninth got a test.
+- The controls on the pull request (reference 1, naive 0, nothing done 0): see the run.
+
+## To undo
+
+Delete `harbor/tasks/review-before-push/`, its line in `harbor/meta.tsv` and its tests, and
+revert `harbor/build.sh`.

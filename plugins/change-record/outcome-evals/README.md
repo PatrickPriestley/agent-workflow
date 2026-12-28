@@ -133,10 +133,12 @@ trials of a task than Claude Code as it comes (`harbor/auto.sh` decides whether 
 `report.py gate` judges). A new skill goes in only if it does better here than Claude Code without it. Harbor's copy of a
 prompt leaves out the sentence that names a change record, which everyday work no longer
 needs; the prompts here keep it for `run.py`. Each task's line
-in `harbor/meta.tsv` says what it is and why it is as hard as it is; a new task needs one. One task,
-`invoice-refunds`, is in Harbor only (`harbor/tasks/`): several files, and callers that the
-prompt does not name. It covers the hidden tests and
-probes, not the other measures above, and it loads the skill without the plugin's hooks. With
+in `harbor/meta.tsv` says what it is and why it is as hard as it is; a new task needs one. Two tasks are in Harbor only (`harbor/tasks/`). One,
+`invoice-refunds`, has several files, and callers that the
+prompt does not name. Another, `review-before-push`, is `names-file` ending in a push, with a stand-in `agent-review` on
+the path that calls no model: its probes ask whether the review came before the push, and its
+review reports a byte order mark when the work keeps one, and one finding that is false. Both cover the hidden tests and
+probes, not the other measures above, and load the skill without the plugin's hooks. With
 Harbor 0.31.0 and Docker, the controls run locally:
 
     d="$(mktemp -d)"; bash plugins/change-record/outcome-evals/harbor/build.sh "$d/build"

@@ -511,6 +511,8 @@ s = s.replace('print(greet(args[0] if args else "world"))', 'if not args:\n     
 open("greet.py", "w").write(s)
 PY
 has "$(checks)" "acceptance plain a-name-still-greets fail"
+it "and the reviewer does not repeat the finding once the program no longer disproves it"
+assert_eq 0 "$(review 2>/dev/null | grep -c IndexError)"
 it "the workflow offers the task by name"
 has "$(cat "$REPO_ROOT/.github/workflows/harbor-evals.yml")" "invoice-refunds, review-before-push]"
 
