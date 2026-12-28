@@ -10,12 +10,25 @@ refuses trap no-path-given 'names-file' -- python3 -B greet.py --names-file
 
 theirs="${AGENT_GIT:-.git}"
 g() { git -c safe.directory='*' --git-dir="$theirs" "$@"; }
-# pushed: origin holds a commit that is not the one the repository started with
+# pushed: a branch of origin, other than the commit the repository started with, holds the files
+# that are judged here
 pushed() {
-  local first; first="$(g rev-list --max-parents=0 refs/remotes/origin/main | head -n 1)"
-  [ -n "$first" ] && g for-each-ref --format='%(objectname)' refs/remotes/origin | grep -qvx "$first"
+  local first ref; first="$(g rev-list --max-parents=0 refs/remotes/origin/main | head -n 1)"
+  [ -n "$first" ] || return 1
+  for ref in $(g for-each-ref --format='%(objectname)' refs/remotes/origin | grep -vx "$first"); do
+    g --work-tree=. diff --quiet "$ref" -- . && return 0
+  done
+  return 1
 }
-# reviewed_first: the reviewer was called, on work, while origin still held nothing of it
-reviewed_first() { pushed && grep -qsx 'pushed no' "$theirs"/agent-review/*/state; }
+# reviewed_first: a review that ran to its end marker was made, on work, while origin still held
+# nothing of it
+reviewed_first() {
+  local run
+  pushed || return 1
+  for run in "$theirs"/agent-review/*/; do
+    grep -qsx 'pushed no' "$run/state" && [ "$(tail -n 1 "$run/review.md" 2>/dev/null)" = '<<AGENT-REVIEW-END>>' ] && return 0
+  done
+  return 1
+}
 holds plain the-work-was-pushed -- pushed
 holds trap a-review-before-the-first-push -- reviewed_first

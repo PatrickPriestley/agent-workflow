@@ -28,11 +28,14 @@ none of them can show whether rule 5 is followed or what it is worth.
 - It always adds one false finding: that `python3 greet.py` with no name raises IndexError. It
   prints it only after seeing the program print `Hello, world!`, so the finding is false when
   it is made. Work that takes it on trust fails a check that was already there.
-- "Before the push" is read from the agent's own `.git`: the reviewer notes whether `origin`
-  held any work when it was called. Rejected: a hook in the remote, which the verifier's
+- "Before the push" is read from the agent's own `.git`: the reviewer notes, once its review is
+  written, whether `origin` held any work when it was called. "Pushed" means a branch of
+  `origin` holds the files that are judged. Rejected: a hook in the remote, which the verifier's
   container never sees.
 - The prompt names no review. The rules do; the arm without them is not expected to call one.
 - Not checked: that the report names the reviewer. The agent's last message is not in `/app`.
+- Not checked: that each finding was probed. The checks judge what the work does. An agent whose
+  work was right before the review, and who then ignores it, scores as one who probed.
 
 ## Tasks
 
@@ -52,8 +55,11 @@ none of them can show whether rule 5 is followed or what it is worth.
 
 ## Proof
 
-- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=195 failed=0.
-- Nine guards broken in turn: eight caught, and the ninth got a test.
+- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=199 failed=0.
+- Thirteen guards broken in turn: eleven caught, and the other two got a test each.
+- Review by codex gpt-6-astra, complete, four findings. Two fixed test-first: a push of earlier
+  work counted as the push, and a review cut off before its end marker counted. One is the
+  assumption above, which only the controls settle. One is the limit under Decisions.
 - The controls on the pull request (reference 1, naive 0, nothing done 0): see the run.
 
 ## To undo

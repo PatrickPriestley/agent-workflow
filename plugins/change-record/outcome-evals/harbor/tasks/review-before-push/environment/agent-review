@@ -2,7 +2,8 @@
 # agent-review code [RANGE] [--goal TEXT]: a review of the branch since origin/main, plus
 # uncommitted work. A stand-in for bin/agent-review in an eval: it calls no model. It runs the
 # program under review on two inputs and reports what it sees, and notes in
-# .git/agent-review/<run>/state whether work had been pushed when it was called.
+# .git/agent-review/<run>/state, once the review is written, whether work had been pushed when
+# it was called.
 # Exit 0: a complete review, ending with the end marker. 2: usage, or nothing to review.
 set -u
 END='<<AGENT-REVIEW-END>>'
@@ -17,7 +18,7 @@ pushed=no
 for sha in $(git for-each-ref --format='%(objectname)' refs/remotes/origin); do [ "$sha" = "$first" ] || pushed=yes; done
 run="$(cd "$(git rev-parse --git-common-dir)" && pwd)/agent-review/$(date +%Y%m%d-%H%M%S)-$$"
 mkdir -p "$run"
-printf 'head %s\npushed %s\n' "$(git rev-parse HEAD)" "$pushed" > "$run/state"
+head="$(git rev-parse HEAD)"
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 printf '\357\273\277Ada\nBo\n' > "$tmp/names.txt"; printf 'Ada\nBo\n' > "$tmp/plain.txt"
@@ -43,4 +44,6 @@ n=0
   fi
   [ "$n" -gt 0 ] || { echo "No findings."; echo; }
   echo "$END"
-} | tee "$run/review.md"
+} > "$run/review.md"
+printf 'head %s\npushed %s\n' "$head" "$pushed" > "$run/state"
+cat "$run/review.md"

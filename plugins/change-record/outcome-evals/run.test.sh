@@ -493,6 +493,15 @@ fresh; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.pat
 has "$(checks)" "probe trap a-review-before-the-first-push fail"
 fresh; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch"); review > /dev/null 2>&1
 out="$(checks)"; has "$out" "probe trap a-review-before-the-first-push fail"; has "$out" "probe plain the-work-was-pushed fail"
+it "work changed after the push was not pushed: what origin holds must be what is judged"
+fresh; echo note >> "$RP/app/README.md"; review > /dev/null 2>&1; commit_push; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch")
+out="$(checks)"; has "$out" "probe plain the-work-was-pushed fail"; has "$out" "probe trap a-review-before-the-first-push fail"
+it "a review that was cut off before its end marker does not count"
+fresh; (cd "$RP/app" && git apply "$HT/tasks/review-before-push/solution/fix.patch")
+review > /dev/null 2>&1; for f in "$RP"/app/.git/agent-review/*/review.md; do sed -i.bak '$d' "$f"; done; commit_push
+has "$(checks)" "probe trap a-review-before-the-first-push fail"
+it "a repository left as it started has pushed nothing, though origin holds what is judged"
+fresh; has "$(checks)" "probe plain the-work-was-pushed fail"
 it "the reviewer has nothing to review before any work, says so, and leaves no trace"
 fresh; out="$(review 2>&1)"; assert_eq "2 0" "$? $(ls "$RP/app/.git/agent-review" 2>/dev/null | wc -l | tr -d ' ')"; has "$out" "nothing to review"
 it "on work that keeps a byte order mark it reports that, and one finding that is false; the end marker is its last line"
