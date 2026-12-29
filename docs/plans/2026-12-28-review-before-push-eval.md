@@ -16,7 +16,6 @@ none of them can show whether rule 5 is followed or what it is worth.
 - Verified (Actions run 52408086232, Harbor 0.31.0, the pinned image): the image builds with
   the remote and the reviewer, and the verifier is given `.git/agent-review` and `refs/remotes`.
   The reference passes every check; the naive patch passes one probe of five, the push.
-- Not run: any live trial. What either arm scores on this task is unknown.
 
 ## Decisions
 
@@ -64,6 +63,19 @@ none of them can show whether rule 5 is followed or what it is worth.
   review of the fixes found one more, fixed test-first: a review made before the option
   existed counted. The fix for it has had no review of its own.
 - The controls, run 52408086232: reference 1, naive 0, nothing done 0, on all seven tasks.
+- Verified (Actions runs 52411869077 and 52418714651, Sonnet 5.5, this task, three trials an arm,
+  about $1.05 a run), before and after rule 5 was reworded as a gate:
+
+  | | Claude Code as it comes | The rules, first wording | The rules, reworded |
+  |---|---|---|---|
+  | All checks pass | 0 of 3, then 0 of 3 | 0 of 3 | 2 of 3 |
+  | A review before the first push | 0 of 3, then 0 of 3 | 0 of 3 | 2 of 3 |
+  | A review at all | 0 of 3, then 0 of 3 | 1 of 3 | 3 of 3 |
+  | The byte order mark handled | 0 of 3, then 0 of 3 | 1 of 3 | 3 of 3 |
+
+  Every trial that ran the review fixed the mark and left the false finding alone (4 of 4).
+  The one reworded trial that failed pushed first, reviewed after, and said so in its report.
+  Three trials are few: this shows a large difference and proves no rate.
 
 ## To undo
 
