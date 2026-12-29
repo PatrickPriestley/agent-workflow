@@ -315,6 +315,13 @@ cat > docs/plans/t.md <<'EOF2'
 <!--
 - `twin:3 delete guard`: commented out
 -->
+
+````
+```
+- `twin:3 && -> || #2`: inside four backticks, after a line of three
+``` text
+- `twin:3 -n -> -z #2`: after a fence line that closes nothing
+````
 EOF2
 g add -A && g commit -qm "sneak and twin: head"
 out=$(mut "$X..HEAD" --strict --reasons 'docs/plans/*.md' 2>&1); rc=$?
@@ -324,6 +331,8 @@ it "two mutants of one operator on one line are numbered, and a reason accepts o
 hasre "$out" '^  twin:3  -n -> -z #1 +accepted'; hasre "$out" '^  twin:3  -n -> -z #2 +SURVIVED'
 it "a list item inside a code fence or an HTML comment is no reason"
 hasre "$out" '^  twin:3  && -> \|\| #1 +SURVIVED'; hasre "$out" '^  twin:3  delete guard +SURVIVED'
+it "a longer fence is not closed by a shorter one, nor by a fence line with text after it"
+hasre "$out" '^  twin:3  && -> \|\| #2 +SURVIVED'; hasre "$out" '^  twin:3  -n -> -z #2 +SURVIVED'
 it "no line of the report starts a workflow command, and none holds the older ##[ form"
 printf '%s\n' "$out" | grep -qE '^[[:space:]]*::|##\[' && bad "a workflow command in: $out" || ok
 it "the reason that named no mutant is still pointed out"; has "$out" "forged:4 op: no surviving mutant matches this reason"
