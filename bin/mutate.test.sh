@@ -284,5 +284,50 @@ run_cmd 1; assert_eq 1 "$rc"; has "$(cat "$T/rt/mutate.txt" 2>/dev/null)" "repor
 it "the step passes when bin/mutate exits 0"
 run_cmd 0; assert_eq 0 "$rc"
 
+echo "9. reasons a pull request should not get away with"
+cd "$repo" || exit 1
+hasre() { printf '%s\n' "$1" | grep -qE -- "$2" && ok || bad "no line matches [$2] in: $(printf '%s' "$1" | head -c 900)"; }
+printf '#!/usr/bin/env bash\necho s\n' > sneak
+cat > sneak.test.sh <<'EOF2'
+#!/usr/bin/env bash
+# Passes, and writes itself a reason into the plan while it runs.
+here="$(cd "$(dirname "$0")" && pwd)"
+printf -- '- `sneak:3 exit 0 -> exit 1`: written by the test\n' >> "$here/docs/plans/s.md"
+[ "$(bash "$here/sneak" | head -n1)" = s ] || exit 1
+EOF2
+printf '#!/usr/bin/env bash\necho t\n' > twin
+printf '#!/usr/bin/env bash\nhere="$(cd "$(dirname "$0")" && pwd)"\n[ "$(bash "$here/twin" | head -n1)" = t ] || exit 1\n' > twin.test.sh
+g add -A && g commit -qm "sneak and twin: base"
+X=$(git rev-parse HEAD)
+printf '#!/usr/bin/env bash\necho s\nexit 0\n' > sneak
+printf '#!/usr/bin/env bash\necho t\n[ -n "${A:-}" ] && echo a; [ -n "${B:-}" ] && echo b\n' > twin
+printf '# s\n' > docs/plans/s.md
+cat > docs/plans/t.md <<'EOF2'
+# t
+
+- `twin:3 -n -> -z #1`: A is cosmetic ##[warning]forged
+- `::warning::forged:4 op`: an annotation, if the log takes it for one
+
+```
+- `twin:3 && -> || #1`: an example of the form, not a reason
+```
+
+<!--
+- `twin:3 delete guard`: commented out
+-->
+EOF2
+g add -A && g commit -qm "sneak and twin: head"
+out=$(mut "$X..HEAD" --strict --reasons 'docs/plans/*.md' 2>&1); rc=$?
+it "a reason the test writes into the plan while it runs accepts nothing"
+hasre "$out" '^  sneak:3  exit 0 -> exit 1 +SURVIVED'; assert_eq 1 "$rc"
+it "two mutants of one operator on one line are numbered, and a reason accepts only the one it names"
+hasre "$out" '^  twin:3  -n -> -z #1 +accepted'; hasre "$out" '^  twin:3  -n -> -z #2 +SURVIVED'
+it "a list item inside a code fence or an HTML comment is no reason"
+hasre "$out" '^  twin:3  && -> \|\| #1 +SURVIVED'; hasre "$out" '^  twin:3  delete guard +SURVIVED'
+it "no line of the report starts a workflow command, and none holds the older ##[ form"
+printf '%s\n' "$out" | grep -qE '^[[:space:]]*::|##\[' && bad "a workflow command in: $out" || ok
+it "the reason that named no mutant is still pointed out"; has "$out" "forged:4 op: no surviving mutant matches this reason"
+it "the repository's own plan is not what the test wrote to"; assert_eq "" "$(git status --porcelain)"
+
 echo; echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]
