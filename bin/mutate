@@ -41,7 +41,7 @@ matches a GLOB, a list item of the form
   - `FILE:LINE OP`: why no test should notice this
 
 with FILE:LINE and OP as the report prints them, turns that survivor into
-`accepted`. A file the range does not change is not read, so a reason written
+`accepted`. An empty reason, or one that is only `<...>`, is none. A file the range does not change is not read, so a reason written
 for an earlier change cannot cover a new mutant; and a reason stops matching
 when its line moves. A reason that matches no survivor is pointed out.
 
@@ -213,7 +213,8 @@ def read_reasons(files, globs, wt):
             # The reason is printed in the report: one line, nothing a terminal or a
             # workflow log would act on, and it has to say something.
             reason = squeeze(re.sub(r"[^\x20-\x7e\u00a0-\uffff]", " ", m.group(4)))[:300]
-            if re.search(r"\w", reason):
+            # "<...>" alone is the placeholder the report prints, pasted and not filled in.
+            if re.search(r"\w", reason) and not re.fullmatch(r"<.*>", reason):
                 found.setdefault((m.group(1), int(m.group(2)), squeeze(m.group(3))), (reason, f))
     return found
 
