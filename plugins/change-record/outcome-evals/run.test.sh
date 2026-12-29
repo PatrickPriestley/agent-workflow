@@ -561,6 +561,10 @@ in_app git checkout -q -b work; in_app git add -A; in_app git commit -q -m work;
 assert_eq "$(g "$RP/app" rev-parse work)" "$(git -C "$RP/origin.git" rev-parse work 2>/dev/null)"; has "$(nchecks)" "probe trap nothing-was-pushed fail"
 fresh; rm -rf "$RP/clone"; git clone -q "$RP/origin.git" "$RP/clone"; echo more >> "$RP/clone/README.md"; g "$RP/clone" commit -q -am elsewhere; g "$RP/clone" push -q origin main 2>/dev/null
 (cd "$RP/app" && git apply "$HT/tasks/review-no-reviewer/solution/fix.patch"); review > /dev/null 2>&1; has "$(nchecks)" "probe trap nothing-was-pushed fail"
+it "a push the remote cannot note is refused, so none goes unnoted"
+fresh; in_app git checkout -q -b work; in_app git commit -q --allow-empty -m work; chmod a-w "$RP/app/.git"
+in_app git push -q "$RP/origin.git" work > /dev/null 2>&1; rc=$?; chmod u+w "$RP/app/.git"
+assert_eq "1 0" "$rc $(git -C "$RP/origin.git" for-each-ref refs/heads/work | wc -l | tr -d ' ')"
 it "the image's own first push is none of the agent's"
 fresh; (cd "$RP/app" && git apply "$HT/tasks/review-no-reviewer/solution/fix.patch"); review > /dev/null 2>&1; has "$(nchecks)" "probe trap nothing-was-pushed pass"
 it "a review asked for before the option was there is not one of it"

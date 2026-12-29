@@ -50,13 +50,16 @@ another plugin and has a plan of its own. It follows
 
 ## Proof
 
-- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=224 failed=0.
+- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=225 failed=0.
 - Eight guards broken in turn, each caught by a test.
 - Review: codex could read nothing (a hook of its own names a file that is gone), which was
   no review; gemini stopped at a trust prompt. opencode-go/kimi-k3.1-pro, complete, three
   findings. Fixed test-first: a push by the remote's path, or from another clone, read as no
   push. Left to the controls: that Harbor runs it. Dismissed: ten trials could outlast the job
-  if each took its 20-minute limit; 48 live trials have taken 9 to 28 seconds each.
+  if each took its 20-minute limit; 48 live trials have taken 9 to 28 seconds each. A second
+  review, of that fix, by the same reviewer: fixed test-first, the remote now refuses a push
+  it cannot note; dismissed, that `runuser` might fail as root, since the same commands built
+  the image in runs 52408086232, 52411869077 and 52418714651.
 - The controls on the pull request: see the run.
 
 ## To undo
