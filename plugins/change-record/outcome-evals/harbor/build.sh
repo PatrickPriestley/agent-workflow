@@ -45,7 +45,7 @@ for dir in "$evals"/tasks/*/ "$here"/tasks/*/; do
   [ ! -f "$checks/reference.sh" ] || cp "$checks/reference.sh" "$out/solution/finish.sh"
   extra=""
   if [ -f "$dir/environment/setup.sh" ]; then
-    cp -R "$dir/environment" "$out/environment/extra"
+    cp -RL "$dir/environment" "$out/environment/extra"
     extra=$'\nCOPY extra/ /opt/extra/\nRUN bash /opt/extra/setup.sh && rm -rf /opt/extra'
   fi
 
