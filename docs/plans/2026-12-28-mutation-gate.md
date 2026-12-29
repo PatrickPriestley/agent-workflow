@@ -115,6 +115,16 @@ backticks was closed by a line of three, and a fence line with text after it clo
 Confirmed by a failing test, and fixed: a fence closes only on its own character, at least as
 long, with nothing after it.
 
+A third pass, complete, found two more ways to hide a fenced example from the parser. Both
+are open, and minor: after two rounds of fixes the parser is not chased further.
+
+- An HTML comment is removed before fences are read, so inside a fence a line of
+  ```` ``` <!-- x --> ```` closes it.
+- A closing fence indented four or more spaces closes the fence; in Markdown it does not.
+
+Either takes a plan written to mislead, and such a plan can more simply give a poor reason.
+The reviewer of the pull request reads the plan either way.
+
 ## Not verified
 
 - The workflow step has run only as text under `bash -e -o pipefail` with a stand-in for
