@@ -57,7 +57,8 @@ For each task:
 4. **Guards.** Run the language's mutation tool on the changed files where one exists;
    otherwise break each new guard, see a test fail, restore it. Commit first, so that undoing
    the break cannot undo your work. Survivors get a test or a
-   reason in the record. At most two rounds of fixing findings from this step or step 6;
+   reason in the record or the plan; where CI runs `bin/mutate --reasons`, as a list item it
+   can read: `` - `FILE:LINE OP`: why ``. At most two rounds of fixing findings from this step or step 6;
    after that, stop and report what remains rather than reshaping tests to chase a score.
 5. **Use it.** Run the real program as its user would, main path and one error path. Paste
    the commands and output into the record's Outcome.

@@ -2,7 +2,7 @@
 """mutate: do the tests notice when the lines a branch changes are broken?
 
   mutate [BASE..HEAD] [--json] [--strict] [--timeout SECONDS] [--max N] [--py-lines N]
-         [--deadline SECONDS]
+         [--deadline SECONDS] [--reasons GLOB]...
 
 For each shell script the range adds or modifies, and that has a test beside it
 (`x` is tested by `x.test.sh`), mutate makes small changes to the changed lines
@@ -34,10 +34,21 @@ HOME and TMPDIR pointed into a scratch directory, which protects only what a
 script reaches through those. Run mutate where the scripts' tests are already
 safe to run, such as CI or a container.
 
+A survivor that no test should notice can be given a reason. --reasons GLOB
+(repeatable) names where: in each file the range adds or modifies whose path
+matches a GLOB, a list item of the form
+
+  - `FILE:LINE OP`: why no test should notice this
+
+with FILE:LINE and OP as the report prints them, turns that survivor into
+`accepted`. A file the range does not change is not read, so a reason written
+for an earlier change cannot cover a new mutant; and a reason stops matching
+when its line moves. A reason that matches no survivor is pointed out.
+
 The default range is the merge base with origin/main (or main) to HEAD.
 --json prints one document instead of lines. Exit: 0 report written (with
---strict: and nothing survived), 1 --strict and a mutant survived, 2 usage or
-setup problem.
+--strict: and nothing survived without a reason), 1 --strict and a mutant
+survived without one, 2 usage or setup problem.
 """
 import fnmatch
 import json
@@ -52,7 +63,8 @@ import time
 
 DEADLINE = [None]
 
-USAGE = "usage: mutate [BASE..HEAD] [--json] [--strict] [--timeout SECONDS] [--max N] [--py-lines N] [--deadline SECONDS]"
+USAGE = ("usage: mutate [BASE..HEAD] [--json] [--strict] [--timeout SECONDS] [--max N] [--py-lines N] "
+         "[--deadline SECONDS] [--reasons GLOB]...")
 
 # (name, pattern, replacement): applied once per match on a changed line.
 SHELL_SWAPS = [
@@ -72,6 +84,8 @@ SHELL_SWAPS = [
 ]
 GUARD = re.compile(r"^\s*(\[\[?|test\s).*(\|\||&&)")
 FOR_LIST = re.compile(r"^(\s*for\s+\w+\s+in\s+)([^;]+?)(\s*;\s*do\b.*)$")
+# - `FILE:LINE OP`: reason
+REASON = re.compile(r"^\s*[-*]\s+`(.+?):(\d+)\s+([^`]+?)\s*`\s*:(.*)$")
 
 
 def die(msg, code=2):
@@ -174,6 +188,47 @@ def read_test_map(wt):
     except OSError:
         pass
     return entries
+
+
+def squeeze(text):
+    return " ".join(text.split())
+
+
+def read_reasons(files, globs, wt):
+    """{(file, line, op): (reason, source)} from the changed files a glob matches."""
+    found = {}
+    for f in files:
+        full = os.path.join(wt, f)
+        if not any(fnmatch.fnmatch(f, g) for g in globs) or os.path.islink(full):
+            continue
+        try:
+            with open(full, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            m = REASON.match(raw)
+            if not m:
+                continue
+            # The reason is printed in the report: one line, nothing a terminal or a
+            # workflow log would act on, and it has to say something.
+            reason = squeeze(re.sub(r"[^\x20-\x7e\u00a0-\uffff]", " ", m.group(4)))[:300]
+            if re.search(r"\w", reason):
+                found.setdefault((m.group(1), int(m.group(2)), squeeze(m.group(3))), (reason, f))
+    return found
+
+
+def accept(report, reasons):
+    """Mark each survivor a reason names as accepted; return the reasons that named none."""
+    used = set()
+    for e in report:
+        for m in e["mutants"]:
+            key = (e["file"], m["line"], squeeze(m["op"]))
+            if m["result"] == "survived" and key in reasons:
+                m["result"], m["reason"] = "accepted", reasons[key][0]
+                used.add(key)
+    return [{"file": k[0], "line": k[1], "op": k[2], "source": reasons[k][1]}
+            for k in reasons if k not in used]
 
 
 def mutate_shell(path, wt, base, head, timeout, budget):
@@ -288,6 +343,7 @@ def mutate_python(path, wt, base, head, timeout, test_map, py_lines):
 
 def main(argv):
     rng, as_json, strict, timeout, cap, py_lines, deadline = None, False, False, 300, 200, 40, None
+    reason_globs = []
     args = list(argv)
     while args:
         a = args.pop(0)
@@ -295,6 +351,10 @@ def main(argv):
             as_json = True
         elif a == "--strict":
             strict = True
+        elif a == "--reasons":
+            if not args or not args[0] or args[0].startswith("-"):
+                die(USAGE)
+            reason_globs.append(args.pop(0))
         elif a in ("--timeout", "--max", "--py-lines", "--deadline"):
             if not args or not args[0].isdigit():
                 die(USAGE)
@@ -353,24 +413,27 @@ def main(argv):
                 report.append(mutate_python(f, wt, base, head, timeout, test_map, py_lines))
             elif is_shell(f, wt):
                 report.append(mutate_shell(f, wt, base, head, timeout, budget))
+        unused = accept(report, read_reasons(files, reason_globs, wt)) if reason_globs else []
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=root, capture_output=True)
         shutil.rmtree(wt, ignore_errors=True)
         shutil.rmtree(scratch, ignore_errors=True)
         subprocess.run(["git", "worktree", "prune"], cwd=root, capture_output=True)
 
-    counts = {"killed": 0, "survived": 0, "invalid": 0, "timed out": 0}
+    counts = {"killed": 0, "survived": 0, "invalid": 0, "timed out": 0, "accepted": 0}
     for e in report:
         for m in e["mutants"]:
             counts[m["result"]] = counts.get(m["result"], 0) + 1
-    counted = counts["killed"] + counts["survived"] + counts["timed out"]
+    counted = counts["killed"] + counts["survived"] + counts["timed out"] + counts["accepted"]
+    accepted = f"{counts['accepted']} accepted with a reason, " if reason_globs else ""
     summary = (f"{counts['killed'] + counts['timed out']} of {counted} mutants killed, "
-               f"{counts['survived']} survived, {counts['invalid']} invalid, "
+               f"{counts['survived']} survived, {accepted}{counts['invalid']} invalid, "
                f"in {sum(1 for e in report if e['status'] == 'mutated')} file(s)")
     status = "fail" if counts["survived"] else ("skip" if not counted else "pass")
     if as_json:
         print(json.dumps({"check": "mutate", "status": status, "base": base, "head": head,
-                          "files": report, "counts": counts, "summary": summary}))
+                          "files": report, "counts": counts, "unused_reasons": unused,
+                          "summary": summary}))
     else:
         for e in report:
             if e["status"] != "mutated":
@@ -381,6 +444,8 @@ def main(argv):
             for m in e["mutants"]:
                 flag = "SURVIVED" if m["result"] == "survived" else m["result"]
                 code = f"  [{m['code']}]" if m["code"] and m["result"] == "survived" else ""
+                if m["result"] == "accepted":
+                    code = f"  ({m['reason']})"
                 print(f"  {e['file']}:{m['line']}  {m['op']:<28} {flag}{code}")
             why = e.get("truncated")
             if why == "max":
@@ -390,6 +455,15 @@ def main(argv):
             elif why == "mutmut":
                 print("  (mutmut stopped at its time limit)")
         print(f"mutate: {summary}")
+        for u in unused:
+            print(f"  {u['file']}:{u['line']} {u['op']}: no surviving mutant matches this reason ({u['source']})")
+        if reason_globs and counts["survived"]:
+            print(f"mutate: {counts['survived']} surviving mutant(s) with no reason. Kill each with a test, or "
+                  f"give the reason in a file this range changes that matches {' or '.join(reason_globs)}:")
+            for e in report:
+                for m in e["mutants"]:
+                    if m["result"] == "survived":
+                        print(f"  - `{e['file']}:{m['line']} {squeeze(m['op'])}`: <why no test should notice this>")
     return 1 if strict and counts["survived"] else 0
 
 
