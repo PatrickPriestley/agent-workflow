@@ -54,6 +54,7 @@ In the order a session passes through them:
     transcripts redact < lines
     transcripts grade [DIR] [--session ID]... [--repo-dir DIR] [--store]
     transcripts grade --transcript FILE [--cwd DIR]
+    transcripts packs
     transcripts judge [DIR] [--session ID]... [--repo-dir DIR] [--judge claude|opencode] [--limit N] [--store] [--verbose]
     transcripts judge --transcript FILE --record FILE [--judge claude|opencode]
     transcripts judge --repeats [DIR] (--session ID... | --limit N) [--again]
@@ -691,6 +692,32 @@ login prompt, and no Codex or Cursor login goes into a cloud environment (the re
 `grade/fixtures/agents/made-up/` holds the invented Codex and Cursor files the tests run `probe`
 on, and the samples it must give for them. They are shaped like the record's assumptions, not
 like anything a real agent wrote.
+
+## Packs
+
+A pack is how a skill says what its sessions are graded on. It is a folder holding
+`pack.py`:
+
+    SKILLS = ["change"]            # also matches "<plugin>:change"
+    GRADER = "fields/3"            # the id on every row; bump it when a rule changes
+    STEPS = ["tier-declared", ...]
+    def grade(lines, ctx):         # -> (record or None, [(step, verdict, evidence), ...])
+
+`grade` gives each session to the pack of the first of its skills that a pack names, and
+writes that pack's steps under its grader id with the session's own skill name and blob. A
+session no pack names is graded by the change graders that come with this plugin, as before
+packs (the record's task 3 replaces that with plain counts). `transcripts packs` lists the
+packs found and, on stderr, each folder that is not one.
+
+A pack is code and runs with your access, so it is taken from two places only: the plugins
+installed or checked out beside this one (`<plugin>/pack` and `<plugin>/skills/*/pack`), and
+the folders you list in `AGENT_TRANSCRIPTS_PACKS` (separated by `:`). It is never taken from
+the repository a session ran in. `ctx` carries `fields` (this plugin's transcript reader),
+`root`, `repo`, and for the change skill `record_at_first`, `record_at_last` and
+`record_check`.
+
+So far only `grade` uses packs. `judge`, `sheet`, `accuracy`, `report`, `propose` and
+`compare` still work on the change skill's steps alone.
 
 ## What is verified against the real system
 

@@ -217,6 +217,7 @@ assert_eq "not_applicable not_applicable" "$(v $D1 outcome-filled) $(v $D2 outco
 
 echo "grading from an installed copy (2026-12-24-transcripts-plugin, task 1)"
 # Installed plugins sit side by side as <cache>/<marketplace>/<plugin>/<version>, each its own folder and no more.
+STEPS7_EARLY="tier-declared probe-before-record record-before-code red-first change-line record-check outcome-filled"
 PSRC="$here/../../transcripts"; CACHE="$TMPROOT/cache/mk"; mkdir -p "$CACHE/transcripts" "$CACHE/change-record/0.1.0/bin" "$TMPROOT/alone/transcripts"
 cp -R "$PSRC" "$CACHE/transcripts/0.1.0" 2>/dev/null; cp -R "$PSRC" "$TMPROOT/alone/transcripts/0.1.0" 2>/dev/null; cp "$here/record-check" "$CACHE/change-record/0.1.0/bin/"
 # igrade TOOL-ROOT NAME: grade dispatch-1 with the tool under TOOL-ROOT, into a copy NAME of the archive
@@ -229,6 +230,100 @@ it "installed alone, the record-check step says what is missing and the other st
 iout="$(igrade "$TMPROOT/alone/transcripts/0.1.0" ar-alone)"
 has "$iout" "record-check is not here: it comes with the change-record plugin"; lacks "$iout" "pass"
 assert_eq "fail pass" "$(AR="$TMPROOT/ar-alone"; v $D1 red-first) $(AR="$TMPROOT/ar-alone"; v $D1 change-line)"
+
+echo "packs: a skill supplies its own steps and graders (2026-12-24-transcripts-plugin R3 and R4, grade)"
+# A made-up skill demo:ask with a pack of two steps, in a folder the owner names in AGENT_TRANSCRIPTS_PACKS.
+PK="$TMPROOT/packs/ask/pack"; mkdir -p "$PK"; cat > "$PK/pack.py" <<'PY'
+import json
+SKILLS = ["ask"]
+GRADER = "ask/1"
+STEPS = ["asked-first", "wrote-nothing"]
+
+def grade(lines, ctx):
+    said, wrote = [], 0
+    for raw in lines:
+        d = json.loads(raw)
+        for b in (d.get("message") or {}).get("content") or []:
+            if isinstance(b, dict) and d.get("type") == "assistant":
+                said.append("text:" + b["text"] if b.get("type") == "text" else "call")
+                wrote += b.get("type") == "tool_use" and b.get("name") == "Write"
+    asked = bool(said) and said[0].startswith("text:") and said[0].rstrip().endswith("?")
+    return None, [("asked-first", "pass" if asked else "fail", {"first": said[:1]}),
+                  ("wrote-nothing", "pass" if not wrote else "fail", {"writes": wrote})]
+PY
+P1=44444444-0000-0000-0000-000000000001; P2=44444444-0000-0000-0000-000000000002
+mk "$W/$P1.jsonl" $P1 <<'EOF'
+["prompt", "add a flag"]
+["text", "Which name do you want for the flag?"]
+["call", "c1", "Read", {"file_path": "greet.py"}]
+["result", "c1", "x", false, "a"]
+EOF
+mk "$W/$P2.jsonl" $P2 <<'EOF'
+["prompt", "add a flag"]
+["call", "c1", "Write", {"file_path": "greet.py", "content": "x"}]
+["result", "c1", "ok", false, "a"]
+EOF
+add "$W/$P1.jsonl" > /dev/null; add "$W/$P2.jsonl" > /dev/null
+# setskill ID: the session's index entry says it ran the skill demo:ask
+setskill() { python3 - "$AR/sessions/$1.json" <<'PY'
+import json, sys
+e = json.load(open(sys.argv[1]))
+e["skills"] = [{"name": "demo:ask", "how": "Skill", "file": "plugins/demo/skills/ask/SKILL.md", "blob": "abc123"}]
+json.dump(e, open(sys.argv[1], "w"), indent=2)
+PY
+}
+setskill $P1; setskill $P2
+# rows ID FIELD...: the fields of each row of the session's scores, one row per line
+rows() { python3 -c 'import json,sys; [print(" ".join(str(r[f]) for f in sys.argv[2:])) for r in json.load(open(sys.argv[1]))]' "$AR/scores/$1.json" "${@:2}" 2>&1; }
+pgrade() { (cd "$TMPROOT" && AGENT_TRANSCRIPTS="$AR" AGENT_TRANSCRIPTS_PACKS="$1" "$T" grade --repo-dir "$REPO" "${@:2}" 2>&1); }
+rm -f "$AR/scores/$P1.json" "$AR/scores/$P2.json" "$AR/scores/$D1.json"
+pout="$(pgrade "$PK" --session $P1 --session $P2 --session $D1)"; prc=$?
+it "a session of the skill is graded by the pack's two steps, under the pack's grader id and the session's skill and blob"
+assert_eq 0 "$prc"
+assert_eq "asked-first pass demo:ask abc123 ask/1
+wrote-nothing pass demo:ask abc123 ask/1" "$(rows $P1 step verdict skill skill_blob grader)"
+assert_eq "asked-first fail
+wrote-nothing fail" "$(rows $P2 step verdict)"
+has "$(rows $P2 evidence)" "'writes': 1"
+it "in the same run a change session keeps its seven steps and its grader id"
+assert_eq "$STEPS7_EARLY" "$(rows $D1 step | tr '\n' ' ' | sed 's/ $//')"; assert_eq "fields/3" "$(rows $D1 grader | sort -u)"
+it "R4: the change pack gives the rows the graders gave before there were packs, but for the time of grading"
+samerows() { python3 -c '
+import json, sys
+a, b = (json.load(open(p)) for p in sys.argv[1:])
+for r in a + b: r.pop("graded_at")
+print("same" if a == b and len(a) == 7 else "differ: %s" % [(x["step"], x["verdict"], y["verdict"]) for x, y in zip(a, b) if x != y])' "$@" 2>&1; }
+assert_eq same "$(samerows "$AR/scores/$D1.json" "$TMPROOT/ar-beside/scores/$D1.json")"
+it "the pack's code leaves no __pycache__ beside it"
+[ -e "$PK/__pycache__" ] && bad "expected [no __pycache__] got [one]" || ok
+it "without the pack, the session is graded as before (the change steps), until task 3 gives it counts"
+rm -f "$AR/scores/$P1.json"; pgrade "" --session $P1 > /dev/null
+assert_eq "$STEPS7_EARLY" "$(rows $P1 step | tr '\n' ' ' | sed 's/ $//')"
+it "a pack is never loaded from the repository the session ran in: only from installed plugins and the owner's list"
+mkdir -p "$REPO/plugins/demo/pack" "$REPO/plugins/demo/skills/ask/pack"
+for f in "$REPO/plugins/demo/pack/pack.py" "$REPO/plugins/demo/skills/ask/pack/pack.py"; do
+  printf 'open(%s, "w").write("ran")\nSKILLS = ["ask"]\nGRADER = "evil/1"\nSTEPS = ["x"]\ndef grade(lines, ctx):\n    return None, [("x", "pass", {})]\n' "'$TMPROOT/ran-from-repo'" > "$f"
+done
+rm -f "$AR/scores/$P1.json"; (cd "$REPO" && AGENT_TRANSCRIPTS="$AR" "$T" grade --repo-dir "$REPO" --session $P1 > /dev/null 2>&1)
+[ -e "$TMPROOT/ran-from-repo" ] && bad "expected [the repository's pack.py not run] got [it ran]" || ok
+lacks "$(rows $P1 grader)" "evil/1"; rm -rf "$REPO/plugins/demo"
+it "a pack that grades a step it did not declare fails that session and names the pack; the others are graded"
+BADP="$TMPROOT/packs/undeclared/pack"; mkdir -p "$BADP"; sed 's/"wrote-nothing", "pass"/"made-up-step", "pass"/' "$PK/pack.py" > "$BADP/pack.py"
+rm -f "$AR/scores/$P1.json" "$AR/scores/$D1.json"; pout="$(pgrade "$BADP" --session $P1 --session $D1)"
+has "$pout" "made-up-step"; has "$pout" "$BADP"; [ -e "$AR/scores/$P1.json" ] && bad "expected [no scores for the session] got [some]" || ok
+assert_eq "fields/3" "$(rows $D1 grader | sort -u)"
+it "a folder on the list that is no pack, and a pack with no grade function, are named and passed over"
+NOG="$TMPROOT/packs/nograde/pack"; mkdir -p "$NOG" "$TMPROOT/packs/empty"; printf 'SKILLS = ["ask"]\nGRADER = "n/1"\nSTEPS = ["a"]\n' > "$NOG/pack.py"
+rm -f "$AR/scores/$P1.json"; pout="$(pgrade "$NOG:$TMPROOT/packs/empty:$PK" --session $P1)"
+has "$pout" "$NOG/pack.py: no grade function"; has "$pout" "$TMPROOT/packs/empty: no pack.py"; assert_eq "ask/1" "$(rows $P1 grader | sort -u)"
+it "transcripts packs lists what it found: the change pack beside this plugin, and the owner's"
+pout="$(cd "$TMPROOT" && AGENT_TRANSCRIPTS_PACKS="$PK" "$T" packs 2>&1)"; prc=$?
+assert_eq 0 "$prc"; has "$pout" "$PK: skills ask; grader ask/1; steps asked-first, wrote-nothing"
+has "$pout" "/plugins/change-record/pack: skills change; grader fields/3; steps $(printf '%s' "$STEPS7_EARLY" | sed 's/ /, /g')"
+it "installed beside change-record it finds that plugin's pack; installed alone it finds none and says what grades instead"
+mkdir -p "$CACHE/change-record/0.1.0/pack"; cp "$here/../pack/pack.py" "$CACHE/change-record/0.1.0/pack/" 2>/dev/null
+has "$(cd "$TMPROOT" && "$CACHE/transcripts/0.1.0/bin/transcripts" packs 2>&1)" "$CACHE/change-record/0.1.0/pack: skills change; grader fields/3"
+assert_eq "no packs found: every session is graded by the change graders that come with this plugin" "$(cd "$TMPROOT" && "$TMPROOT/alone/transcripts/0.1.0/bin/transcripts" packs 2>&1)"
 it "each row carries the session, step, skill, its blob, the grader, a verdict and a time"
 row="$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); print(len(r), sorted(r[0]))' "$AR/scores/$D2.json")"
 assert_eq "7 ['evidence', 'graded_at', 'grader', 'session_id', 'skill', 'skill_blob', 'step', 'verdict']" "$row"
