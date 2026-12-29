@@ -181,5 +181,51 @@ assert_eq 10 "$(count "$(bash "$PS" 2>&1)")"
 it "fails outside a git repository, and says so"
 cd "$TMPROOT"; out="$(bash "$PS" 2>&1)"; assert_eq 2 "$?"; has "$out" "not inside a git repository"
 
+# delivery-metrics: the week's measures of how work gets to main (plan
+# docs/plans/2026-12-26-delivery-metrics.md). Its tests are here, with the other measure of a
+# pull request: a new test file means recompiling the agents' allowlists.
+DM="$here/delivery-metrics"; F="$TMPROOT/dm"; mkdir -p "$F"
+cat > "$F/pulls.json" <<'JSON'
+[
+ {"number": 1, "merged_at": "2026-12-20T12:00:00Z", "created_at": "2026-12-20T10:00:00Z", "head": {"ref": "a"}, "body": "Plan: docs/plans/2026-12-20-a.md\nTier: 1"},
+ {"number": 2, "merged_at": "2026-12-21T16:00:00Z", "created_at": "2026-12-21T10:00:00Z", "head": {"ref": "b"}, "body": "**Plan:** `docs/plans/2026-12-21-b.md`"},
+ {"number": 3, "merged_at": "2026-12-22T11:00:00Z", "created_at": "2026-12-22T10:00:00Z", "head": {"ref": "c"}, "body": "Change: docs/changes/2026-12-22-c.md"},
+ {"number": 4, "merged_at": "2026-12-23T20:00:00Z", "created_at": "2026-12-23T10:00:00Z", "head": {"ref": "d"}, "body": null},
+ {"number": 5, "merged_at": null, "created_at": "2026-12-24T10:00:00Z", "head": {"ref": "e"}, "body": "closed, not merged"},
+ {"number": 6, "merged_at": "2026-10-01T12:00:00Z", "created_at": "2026-10-01T10:00:00Z", "head": {"ref": "old"}, "body": "before the window"}
+]
+JSON
+cat > "$F/runs.json" <<'JSON'
+[
+ {"name": "test", "event": "pull_request", "head_branch": "a", "created_at": "2026-12-20T10:01:00Z", "conclusion": "success", "run_attempt": 1},
+ {"name": "test", "event": "pull_request", "head_branch": "b", "created_at": "2026-12-21T10:01:00Z", "conclusion": "failure", "run_attempt": 1},
+ {"name": "test", "event": "pull_request", "head_branch": "b", "created_at": "2026-12-21T12:00:00Z", "conclusion": "success", "run_attempt": 1},
+ {"name": "test", "event": "pull_request", "head_branch": "c", "created_at": "2026-12-22T10:01:00Z", "conclusion": "success", "run_attempt": 2},
+ {"name": "red-check", "event": "pull_request", "head_branch": "d", "created_at": "2026-12-23T10:01:00Z", "conclusion": "failure", "run_attempt": 1},
+ {"name": "test", "event": "push", "head_branch": "d", "created_at": "2026-12-23T10:02:00Z", "conclusion": "failure", "run_attempt": 1}
+]
+JSON
+dm() { python3 -I "$DM" --pulls "$F/pulls.json" --runs "$F/runs.json" --now 2026-12-26T00:00:00Z "$@" 2>&1; }
+out="$(dm)"; rc=$?
+it "metrics: it counts the pull requests merged in the window, and no others"
+assert_eq 0 "$rc"; has "$out" "| Pull requests merged | 4 |"; has "$out" "the 28 days to 2026-12-26"
+it "metrics: the time from opening to merging is the median, in hours"
+has "$out" "| Open to merge, median | 4.0 h |"
+it "metrics: first-pass CI counts a pull request whose first test run passed at its first attempt"
+has "$out" "| First-pass CI | 1 of 3 |"
+it "metrics: a pull request with no test run is left out of first-pass CI, and said so"
+has "$out" "1 had no \`test\` run"
+it "metrics: it says how many named a plan, and how many a change record"
+has "$out" "| Named a plan | 2 of 4 |"; has "$out" "| Named a change record | 1 of 4 |"
+it "metrics: a shorter window counts fewer, and an empty one says so and still exits 0"
+has "$(dm --days 4)" "| Pull requests merged | 2 |"
+out="$(dm --days 1)"; assert_eq 0 "$?"; has "$out" "No pull request was merged"
+it "metrics: wrong arguments exit 2 with the usage"
+out="$(python3 -I "$DM" --days x 2>&1)"; assert_eq 2 "$?"; has "$out" "usage: delivery-metrics"
+it "metrics: the workflow runs each week and by hand, reads only, and writes to the run's summary"
+mw="$(grep -v '^ *#' "$here/../.github/workflows/delivery-metrics.yml" 2>/dev/null)"
+has "$mw" "    - cron: '41 13 * * 1'"; has "$mw" "  workflow_dispatch:"; has "$mw" "  contents: read"; has "$mw" "  pull-requests: read"; has "$mw" "  actions: read"
+has "$mw" 'python3 -I bin/delivery-metrics --repo "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY"'; lacks "$mw" "secrets."; lacks "$mw" ": write"
+
 printf 'passed=%d failed=%d\n' "$pass" "$fail"
 [ "$fail" = 0 ]
