@@ -64,7 +64,7 @@ none of them can show whether rule 5 is followed or what it is worth.
   existed counted. The fix for it has had no review of its own.
 - The controls, run 52408086232: reference 1, naive 0, nothing done 0, on all seven tasks.
 - Verified (Actions runs 52411869077 and 52418714651, Sonnet 5.5, this task, three trials an arm,
-  about $1.05 a run), before and after rule 5 was reworded as a gate:
+  $0.36 and $0.34), before and after rule 5 was reworded as a gate:
 
   | | Claude Code as it comes | The rules, first wording | The rules, reworded |
   |---|---|---|---|
