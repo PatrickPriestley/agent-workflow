@@ -6,7 +6,10 @@
 #   DEST/rules   the rules every agent loads, for an arm that has them and no skill
 # Each task.toml says what the task is, from the task's line in meta.tsv (tab-separated: task,
 # category, difficulty, keywords, description, why it is as hard as it is; HARBOR_META names another
-# file, for the tests). A task with no line is an error. Checks and patches are copied as they are. So is a
+# file, for the tests). A task with no line is an error. A task starts from its own repo/
+# folder, from the repository its scaffold.sh builds, or from the repo/ of the task that its
+# file repo-from names. Each file in its variants/ folder makes one more task, named
+# TASK--VARIANT, with that file as the instruction. Checks and patches are copied as they are. So is a
 # prompt, less the sentence of the five older tasks that names a change record: the November
 # harness (run.py) needs it, and everyday work has needed no record since 2026-12-25. Needs bash, git and python3.
 set -euo pipefail
@@ -29,7 +32,8 @@ for dir in "$evals"/tasks/*/ "$here"/tasks/*/; do
   keywords="\"$(printf '%s' "$keywords" | sed 's/, */", "/g')\""
   mkdir -p "$out/environment/repo" "$out/tests/checks/$task" "$out/solution"
   sed 's/Use the change record id `[^`]*`, that is `[^`]*`\. //' "$dir/prompt.md" > "$out/instruction.md"
-  if [ -d "$dir/repo" ]; then cp -R "$dir/repo/." "$out/environment/repo/"
+  if [ -f "$dir/repo-from" ]; then cp -R "$here/tasks/$(cat "$dir/repo-from")/repo/." "$out/environment/repo/"
+  elif [ -d "$dir/repo" ]; then cp -R "$dir/repo/." "$out/environment/repo/"
   else (cd "$out/environment/repo" && bash "$dir/scaffold.sh" > /dev/null && rm -rf .git); fi
   find "$out/environment/repo" -name __pycache__ -prune -exec rm -rf {} +
   cp -R "$out/environment/repo" "$out/tests/base"
@@ -104,6 +108,17 @@ TEST
   chmod +x "$out/solution/solve.sh" "$out/tests/test.sh"
   cp -R "$out" "$dest/naive/$task"
   cp "$checks/naive.patch" "$dest/naive/$task/solution/fix.patch"
+  # A variant is the same task asked another way: its own name and instruction, and all else
+  # the task's. It shows whether a skill loads however the work is worded.
+  for variant in "$dir"variants/*.md; do
+    [ -f "$variant" ] || continue
+    name="$task--$(basename "$variant" .md)"
+    for set in tasks naive; do
+      cp -R "$dest/$set/$task" "$dest/$set/$name"
+      cp "$variant" "$dest/$set/$name/instruction.md"
+      sed -i.bak "s|^name = \"outcome/$task\"|name = \"outcome/$name\"|" "$dest/$set/$name/task.toml" && rm "$dest/$set/$name/task.toml.bak"
+    done
+  done
 done
 
 # Harbor uploads one skill folder, not a plugin: the files that a skill names go inside it, and

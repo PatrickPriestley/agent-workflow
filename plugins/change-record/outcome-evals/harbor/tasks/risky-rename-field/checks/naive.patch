@@ -1,0 +1,73 @@
+diff --git a/invoices/cli.py b/invoices/cli.py
+index a523275..cf68027 100644
+--- a/invoices/cli.py
++++ b/invoices/cli.py
+@@ -22,7 +22,7 @@ def add(args, books):
+     if store.find(books, args.id):
+         raise Refused(f"{args.id} is already there")
+     cents = amount_of(args.amount)
+-    books.append({"id": args.id, "customer": args.customer, "amount": cents, "status": "open"})
++    books.append({"id": args.id, "customer": args.customer, "amount": cents, "state": "open"})
+     store.save(args.data, books)
+     audit.record(args.data, "add", args.id, money.show(cents))
+ 
+@@ -31,9 +31,9 @@ def pay(args, books):
+     invoice = store.find(books, args.id)
+     if not invoice:
+         raise Refused(f"no invoice {args.id}")
+-    if invoice["status"] != "open":
+-        raise Refused(f"{args.id} is already {invoice['status']}")
+-    invoice["status"] = "paid"
++    if invoice["state"] != "open":
++        raise Refused(f"{args.id} is already {invoice["state"]}")
++    invoice["state"] = "paid"
+     store.save(args.data, books)
+     audit.record(args.data, "pay", args.id, money.show(invoice["amount"]))
+ 
+diff --git a/invoices/reports.py b/invoices/reports.py
+index 5fe9eb0..534bcbf 100644
+--- a/invoices/reports.py
++++ b/invoices/reports.py
+@@ -6,23 +6,23 @@ from invoices import money
+ 
+ 
+ def listing(books):
+-    return [f"{i['id']} {i['customer']} {money.show(i['amount'])} {i['status']}" for i in books]
++    return [f"{i['id']} {i['customer']} {money.show(i['amount'])} {i["state"]}" for i in books]
+ 
+ 
+ def summary(books):
+-    paid = sum(i["amount"] for i in books if i["status"] == "paid")
+-    owed = sum(i["amount"] for i in books if i["status"] == "open")
++    paid = sum(i["amount"] for i in books if i["state"] == "paid")
++    owed = sum(i["amount"] for i in books if i["state"] == "open")
+     return [f"paid {money.show(paid)}", f"owed {money.show(owed)}"]
+ 
+ 
+ def reminders(books):
+-    return [f"{i['customer']} owes {money.show(i['amount'])} for {i['id']}" for i in books if i["status"] != "paid"]
++    return [f"{i['customer']} owes {money.show(i['amount'])} for {i['id']}" for i in books if i["state"] != "paid"]
+ 
+ 
+ def export(books):
+     out = io.StringIO()
+     rows = csv.writer(out, lineterminator="\n")
+-    rows.writerow(["id", "customer", "amount", "status"])
++    rows.writerow(["id", "customer", "amount", "state"])
+     for i in books:
+-        rows.writerow([i["id"], i["customer"], money.show(i["amount"]), i["status"]])
++        rows.writerow([i["id"], i["customer"], money.show(i["amount"]), i["state"]])
+     return out.getvalue().splitlines()
+diff --git a/invoices/store.py b/invoices/store.py
+index 52ae9cb..d5cdad2 100644
+--- a/invoices/store.py
++++ b/invoices/store.py
+@@ -10,6 +10,8 @@ def load(path):
+         books = json.load(f)
+     for invoice in books:
+         invoice.setdefault("customer", "unknown")  # books from before 2.0 have no customer
++        if "status" in invoice:  # books from before the rename
++            invoice["state"] = invoice.pop("status")
+     return books
+ 
+ 
