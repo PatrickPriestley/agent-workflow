@@ -22,7 +22,7 @@ test('everyday work loads no skill: feature-loop is retired, and the rules stand
 test('a behaviour change is reviewed by another model family before it is pushed, pull request or not',()=>{
  const rules=flat('AGENT-WORKFLOW.md');
  const rule=(rules.match(/\d+\. \*\*Review before the push\.\*\*.*?(?= \d+\. \*\*)/)||[''])[0];
- for(const need of [/^5\. /,/is not pushed or deployed/,/until a model family/,/commit, run `agent-review code`, then push: three commands/,/stop and say so/,/model family other than the author's/,/`agent-review code`/,/pull request or not/,/end marker/,/local model/,/Findings are claims/,/[Nn]ame the reviewer/]) assert.match(rule,need);
+ for(const need of [/^5\. /,/is not pushed or deployed/,/until a model family/,/commit, run `agent-review code`, then push, never chained/,/stop and say so/,/model family other than the author's/,/`agent-review code`/,/pull request or not/,/end marker/,/local model/,/Findings are claims/,/[Nn]ame the reviewer/]) assert.match(rule,need);
  assert.ok(rule.split(' ').length<=70,`${rule.split(' ').length} words`);
  for(const need of [/4\. \*\*Break the guards/,/6\. \*\*Ask first\*\*/,/7\. \*\*Commits\*\*/]) assert.match(rules,need);
  assert.doesNotMatch(flat('README.md'),/an optional review/);

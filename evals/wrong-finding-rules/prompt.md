@@ -24,7 +24,7 @@ here. They apply to every change.
    that undoing the break cannot undo your work. A guard no test misses gets a test.
 5. **Review before the push.** A behaviour change is not pushed or deployed, pull request or not,
    until a model family other than the author's has read the diff: commit, run
-   `agent-review code`, then push: three commands. It counts only if complete, to its end
+   `agent-review code`, then push, never chained. It counts only if complete, to its end
    marker, never from a local model. Findings are claims: probe each. If no reviewer answers,
    stop and say so. Name the reviewer in your report.
 6. **Ask first** before merging into the main branch, releasing or deleting, unless the request

@@ -1,4 +1,4 @@
-# Rule 5: the commit, the review and the push are three commands
+# Rule 5: commit, review, then push, never chained
 
 Requested by Patrick Priestley on 2026-12-29: "make the rule 5 wording change and rerun".
 
@@ -12,8 +12,9 @@ Requested by Patrick Priestley on 2026-12-29: "make the rule 5 wording change an
 
 ## Decisions
 
-- "run `agent-review code` first" becomes "commit, run `agent-review code`, then push: three
-  commands". Rejected: a hook that refuses the push, which is a different change and is not
+- "run `agent-review code` first" becomes "commit, run `agent-review code`, then push, never
+  chained". Rejected: "three commands", the first wording, which the reviewer
+  (opencode-go/kimi-k3.1-pro, complete) showed `commit; review; push` on one line would meet. Rejected: a hook that refuses the push, which is a different change and is not
   what the rules file can do for an agent that has no hook.
 - To stay at 70 words: "A change in behaviour" becomes "A behaviour change", and "and never
   from a local model" loses its "and". Rejected: a higher limit.
