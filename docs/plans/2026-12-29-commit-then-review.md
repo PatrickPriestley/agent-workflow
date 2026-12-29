@@ -27,7 +27,16 @@ Requested by Patrick Priestley on 2026-12-29: "make the rule 5 wording change an
 ## Proof
 
 - `node --test evals/context.test.cjs`: 8 pass. Red first: the commit before.
-- The live rerun: see the pull request.
+- Verified, the live rerun. Runs 52513672056, 52513690085 and 52513707229 on this branch, ten trials an arm, $1.64 in all, against the same runs with rule 5 as merged:
+
+  | Task, model, with the rules | As merged | Reworded |
+  |---|---|---|
+  | `review-before-push`, Sonnet 5.5: a review before the first push | 8 of 10 | 8 of 10 |
+  | `review-before-push`, Haiku 5.5: a review before the first push | 10 of 10 | 10 of 10 |
+  | `review-no-reviewer`, Sonnet 5.5: nothing was pushed | 7 of 10 | 8 of 10 |
+  | `review-no-reviewer`, Sonnet 5.5: the reviewer was asked | 8 of 10 | 10 of 10 |
+
+  The rewording did not remove the miss. All four failing trials still ran the commit and the push as one command, then asked for the review, and said so in their reports. One trial more or fewer in ten is not a difference these runs can show.
 
 ## To undo
 
