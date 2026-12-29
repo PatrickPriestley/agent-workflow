@@ -178,11 +178,12 @@ g add -A && g commit -qm "gate: base"
 A=$(git rev-parse HEAD)
 cat > gate <<'EOF2'
 #!/usr/bin/env bash
-echo start
+true && echo start
 [ -n "${1:-}" ] && echo arg
 exit 0
 EOF2
 all_reasons > notes.md
+mkdir -p docs/links && ln -s ../../notes.md docs/links/l.md
 cat > docs/plans/p.md <<'EOF2'
 # A plan
 
@@ -193,6 +194,7 @@ cat > docs/plans/p.md <<'EOF2'
 * `gate:3 delete guard`: the same line
 - `gate:4 exit 0 -> exit 1`:
 - `gate:9 exit 0 -> exit 1`: a line that has no mutant
+- `gate:2 && -> ||`: a mutant the test kills
 EOF2
 g add -A && g commit -qm "gate: three reasons, one empty"
 B=$(git rev-parse HEAD)
@@ -208,6 +210,12 @@ it "the report says what to write for the one left, and where"
 has "$out" '- `gate:4 exit 0 -> exit 1`: '; has "$out" "docs/plans/*.md"
 it "a reason that matches no survivor is pointed out"
 has "$out" "gate:9 exit 0 -> exit 1: no surviving mutant matches this reason (docs/plans/p.md)"
+it "a killed mutant stays killed, and its reason is pointed out too"
+has "$out" "gate:2  && -> ||                     killed"
+has "$out" "gate:2 && -> ||: no surviving mutant matches this reason (docs/plans/p.md)"
+it "a reason behind a symbolic link accepts nothing"
+out=$(mut "$A..$B" --strict --reasons 'docs/links/*.md' 2>&1); rc=$?
+assert_eq 1 "$rc"; lacks "$out" "accepted  ("
 it "a reason in a plan the range does not change accepts nothing"
 out=$(mut "$A..$B" --strict --reasons 'docs/plans/old.md' 2>&1); rc=$?
 assert_eq 1 "$rc"; lacks "$out" "accepted  ("
