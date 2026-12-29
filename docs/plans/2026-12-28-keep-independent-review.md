@@ -16,14 +16,20 @@ five real defects that passing tests and mutation checks had missed.
 
 ## Decisions
 
-- One rule of 60 words, number 5, between the guards and "Ask first", so the order stays the
+- One rule of 68 words, number 5, between the guards and "Ask first", so the order stays the
   order of the work. Rejected: the old 96 words, whose fallback chain and secret-file line
   are in the `agent-review` skill and in rule 6.
-- The word limit goes from 480 to 540 (the rules are now 527). Rejected: cutting other rules
+- The word limit goes from 480 to 540 (the rules are now 535). Rejected: cutting other rules
   to fit, which nobody asked for.
 - "Pull request or not" is in the rule itself. Rejected: leaving it implied, since the gap
   it closes is exactly the project with no pull requests.
 - The mutation rule (4) is untouched.
+
+- Reworded the same day, after a first live run of the `review-before-push` task (Actions run
+  52411869077, Sonnet 5.5, three trials with the rules): none had a review before the first
+  push. One pushed and then reviewed; two ran none and said so in their reports. The rule now
+  opens with the order, says to run the command first, and makes no reviewer a stop.
+  Rejected: leaving "If no reviewer answers, say so", which two trials took as leave to skip.
 
 ## Tasks
 
