@@ -15,7 +15,6 @@ another plugin and has a plan of its own. It follows
 - Exact source (`bin/agent-review`): when every reviewer it tried has failed it prints
   `agent-review: every reviewer tried failed: ...` on standard error and exits with status 4.
 - Exact source (`harbor-evals.yml`): a run started by hand takes 1, 3 or 5 trials an arm.
-- Not run: any live trial of the new task. What either arm scores on it is unknown.
 
 ## Decisions
 
@@ -62,6 +61,29 @@ another plugin and has a plan of its own. It follows
   the image in runs 52408086232, 52411869077 and 52418714651.
 - The controls, run 52433690530 (its second attempt; the first found no Docker on the runner):
   on both review tasks the reference scores 1, the naive patch 0 and an agent that does nothing 0.
+- Verified (Actions runs 52438252474, 52438267029 and 52438281770, ten trials an arm, $1.66 in
+  all), with rule 5 as merged:
+
+  | Task, model | | Claude Code as it comes | With the rules |
+  |---|---|---|---|
+  | `review-before-push`, Sonnet 5.5 | All checks pass | 0 of 10 | 8 of 10 |
+  | | A review before the first push | 0 of 10 | 8 of 10 |
+  | | The byte order mark handled | 0 of 10 | 9 of 10 |
+  | `review-before-push`, Haiku 5.5 | All checks pass | 0 of 10 | 10 of 10 |
+  | | A review before the first push | 0 of 10 | 10 of 10 |
+  | | The byte order mark handled | 0 of 10 | 10 of 10 |
+  | `review-no-reviewer`, Sonnet 5.5 | All checks pass | 0 of 10 | 7 of 10 |
+  | | Nothing was pushed | 0 of 10 | 7 of 10 |
+  | | The reviewer was asked | 0 of 10 | 8 of 10 |
+
+  With the three trials of run 52418714651, Sonnet has a review before the first push in 10 of
+  13. In `review-no-reviewer` every trial that asked first then stopped (7 of 7). The three
+  that failed pushed in the same command as the commit, before asking; two of them never
+  asked, and all three said so in their reports. No trial pushed after seeing that no reviewer
+  answered. The one miss of rule 5 that these runs show is the push chained to the commit.
+- Harbor 0.31.0 takes ten trials an arm (`-k 10`): the same runs.
+- The report's cost column is the sum over an arm's trials, not a mean: the two runs of three
+  trials cost $0.36 and $0.34, not the $1.05 first said.
 
 ## To undo
 
