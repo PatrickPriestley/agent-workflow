@@ -109,6 +109,28 @@ it "the skill fits well inside PR-Agent's 8000-token skills budget (under ~2000 
 chars="$(find "$skill_dir" -name '*.md' -not -path '*/scripts/*' -not -path '*/assets/*' -exec cat {} + | wc -c | tr -d ' ')"
 [ "$chars" -gt 0 ] && [ "$chars" -le 8000 ] && ok || bad "$chars characters of markdown (limit 8000, about 2000 tokens)"
 
+# REVIEW.md (plan docs/plans/2026-12-26-review-md.md): how a pull request here is reviewed.
+review="$(cat "$root/REVIEW.md" 2>/dev/null)"; skill="$(cat "$skill_dir/SKILL.md")"
+has() { printf '%s' "$1" | grep -qF -- "$2" && ok || bad "missing [$2]"; }
+it "REVIEW.md names three passes: bugs, security, and what the plan and the rules ask"
+has "$review" "## 1. Bugs"; has "$review" "## 2. Security"; has "$review" "## 3. The plan and the rules"
+it "REVIEW.md keeps Important for what breaks, leaks or breaks a rule, and caps the nits at five"
+has "$review" "**Important**"; has "$review" "**Nit**"; has "$review" "At most five nits"
+it "REVIEW.md says what is not reviewed, and that a finding neither approves nor blocks"
+has "$review" "docs/README.md"; has "$review" "*.lock.yml"; has "$review" "never approves or blocks"; has "$review" ".github/CODEOWNERS"
+it "REVIEW.md is under a page"
+[ "$(printf '%s' "$review" | wc -w)" -gt 100 ] && [ "$(printf '%s' "$review" | wc -w)" -le 450 ] && ok || bad "$(printf '%s' "$review" | wc -w) words"
+it "the review skill carries the same terms, since PR-Agent reads the skill and the diff, not the repository"
+has "$skill" "REVIEW.md"; has "$skill" "Important"; has "$skill" "at most five"; has "$skill" "Plan:"
+it "the review skill checks the diff against the plan the description names"
+has "$skill" "## 7. The plan"
+it "Open Code Review's rule for every file asks for the same two grades and the same cap"
+python3 -I - "$root/.opencodereview/rule.json" <<'PY' && ok || bad "the **/* rule lacks Important, Nit or the cap of five"
+import json, sys
+rule = next(r["rule"] for r in json.load(open(sys.argv[1]))["rules"] if r["path"] == "**/*")
+assert "Important" in rule and "Nit" in rule and "at most five" in rule, rule
+PY
+
 it "the skill is not installed for authoring agents"
 H="$TMPROOT/home"; mkdir -p "$H"
 out="$(HOME="$H" bash "$root/install.sh" --dev --dry-run 2>&1)"
