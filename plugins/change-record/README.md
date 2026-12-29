@@ -191,7 +191,9 @@ work in a checkout of this repository only.
   treats findings from any of them the same way. A `review-check` that fails the PR on a critical finding until the
   author replies with evidence is the next piece.
 - **Mutation testing as a CI check.** The skill says to run the language's tool where one
-  exists; wiring each tool's output into a check is per-language work.
+  exists; wiring each tool's output into a check is per-language work. This repository's own
+  check, for shell and Python, is `bin/mutate --strict --reasons` in `mutation.yml`: a
+  survivor fails the pull request unless a plan or record it changes gives the reason.
 - **Evals in CI.** The eval suite under `evals/` runs with a live agent, not in this
   repository's CI; `evals/cases.test.cjs` only checks the cases are well formed.
 

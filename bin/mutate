@@ -2,7 +2,7 @@
 """mutate: do the tests notice when the lines a branch changes are broken?
 
   mutate [BASE..HEAD] [--json] [--strict] [--timeout SECONDS] [--max N] [--py-lines N]
-         [--deadline SECONDS]
+         [--deadline SECONDS] [--reasons GLOB]...
 
 For each shell script the range adds or modifies, and that has a test beside it
 (`x` is tested by `x.test.sh`), mutate makes small changes to the changed lines
@@ -34,10 +34,23 @@ HOME and TMPDIR pointed into a scratch directory, which protects only what a
 script reaches through those. Run mutate where the scripts' tests are already
 safe to run, such as CI or a container.
 
+A survivor that no test should notice can be given a reason. --reasons GLOB
+(repeatable) names where: in each file the range adds or modifies whose path
+matches a GLOB, a list item of the form
+
+  - `FILE:LINE OP`: why no test should notice this
+
+with FILE:LINE and OP as the report prints them, turns that survivor into
+`accepted`. An empty reason, or one that is only `<...>`, is none. Reasons are read from the head commit, outside code
+fences and HTML comments. A file the range does not change is not read, so a
+reason written for an earlier change cannot cover a new mutant; and a reason
+stops matching when its line moves. Two mutants of one operator on one line
+are numbered (`-n -> -z #1`), and a reason names one of them. A reason that matches no survivor is pointed out.
+
 The default range is the merge base with origin/main (or main) to HEAD.
 --json prints one document instead of lines. Exit: 0 report written (with
---strict: and nothing survived), 1 --strict and a mutant survived, 2 usage or
-setup problem.
+--strict: and nothing survived without a reason), 1 --strict and a mutant
+survived without one, 2 usage or setup problem.
 """
 import fnmatch
 import json
@@ -52,7 +65,8 @@ import time
 
 DEADLINE = [None]
 
-USAGE = "usage: mutate [BASE..HEAD] [--json] [--strict] [--timeout SECONDS] [--max N] [--py-lines N] [--deadline SECONDS]"
+USAGE = ("usage: mutate [BASE..HEAD] [--json] [--strict] [--timeout SECONDS] [--max N] [--py-lines N] "
+         "[--deadline SECONDS] [--reasons GLOB]...")
 
 # (name, pattern, replacement): applied once per match on a changed line.
 SHELL_SWAPS = [
@@ -72,6 +86,8 @@ SHELL_SWAPS = [
 ]
 GUARD = re.compile(r"^\s*(\[\[?|test\s).*(\|\||&&)")
 FOR_LIST = re.compile(r"^(\s*for\s+\w+\s+in\s+)([^;]+?)(\s*;\s*do\b.*)$")
+# - `FILE:LINE OP`: reason
+REASON = re.compile(r"^\s*[-*]\s+`(.+?):(\d+)\s+([^`]+?)\s*`\s*:(.*)$")
 
 
 def die(msg, code=2):
@@ -109,7 +125,14 @@ def shell_mutants(line):
         if new != line and new not in seen:
             seen.add(new)
             uniq.append((name, new))
-    return uniq
+    # Two mutants of one operator on one line get a number, so a reason names one of them.
+    total, nth, numbered = {}, {}, []
+    for name, _ in uniq:
+        total[name] = total.get(name, 0) + 1
+    for name, new in uniq:
+        nth[name] = nth.get(name, 0) + 1
+        numbered.append((f"{name} #{nth[name]}" if total[name] > 1 else name, new))
+    return numbered
 
 
 def changed_lines(base, head, path, cwd):
@@ -174,6 +197,74 @@ def read_test_map(wt):
     except OSError:
         pass
     return entries
+
+
+def say(line):
+    print(safe(line))
+
+
+def squeeze(text):
+    return " ".join(text.split())
+
+
+def safe(line):
+    """One line of the report, with nothing a workflow log or a job summary would act on:
+    file names, code and reasons all come from the range under test."""
+    line = re.sub(r"[\r\n]", " ", line).replace("##[", "## [").replace("```", "'''")
+    lead = len(line) - len(line.lstrip())
+    return line[:lead] + ("\\" if line[lead:].startswith("::") else "") + line[lead:]
+
+
+def read_reasons(files, globs, head, cwd):
+    """{(file, line, op): (reason, source)} from the changed files a glob matches.
+
+    Read from the head commit, not from the worktree: the tests run there and could
+    write a reason, or remove one. A symbolic link's blob is its target's path, so a
+    link gives no reason."""
+    found = {}
+    for f in files:
+        if not any(fnmatch.fnmatch(f, g) for g in globs):
+            continue
+        r = subprocess.run(["git", "show", f"{head}:{f}"], cwd=cwd, capture_output=True)
+        if r.returncode != 0:
+            continue
+        text = re.sub(r"<!--.*?(-->|\Z)", "", r.stdout.decode("utf-8", "replace"), flags=re.S)
+        fence = None
+        for raw in text.splitlines():
+            # An example in a code fence is not a reason. A fence closes on a line of its
+            # own character, at least as long, with nothing after it (CommonMark).
+            mark = re.match(r"\s*(```+|~~~+)(.*)$", raw)
+            if mark and fence is None:
+                fence = mark.group(1)
+                continue
+            if fence is not None:
+                if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence) \
+                        and not mark.group(2).strip():
+                    fence = None
+                continue
+            m = None if fence else REASON.match(raw)
+            if not m:
+                continue
+            # The reason is printed in the report: one line, nothing a terminal or a
+            # workflow log would act on, and it has to say something.
+            reason = squeeze(re.sub(r"[^\x20-\x7e\u00a0-\uffff]", " ", m.group(4)))[:300]
+            # "<...>" alone is the placeholder the report prints, pasted and not filled in.
+            if re.search(r"\w", reason) and not re.fullmatch(r"<.*>", reason):
+                found.setdefault((m.group(1), int(m.group(2)), squeeze(m.group(3))), (reason, f))
+    return found
+
+
+def accept(report, reasons):
+    """Mark each survivor a reason names as accepted; return the reasons that named none."""
+    used = set()
+    for e in report:
+        for m in e["mutants"]:
+            key = (e["file"], m["line"], squeeze(m["op"]))
+            if m["result"] == "survived" and key in reasons:
+                m["result"], m["reason"] = "accepted", reasons[key][0]
+                used.add(key)
+    return [{"file": k[0], "line": k[1], "op": k[2], "source": reasons[k][1]}
+            for k in reasons if k not in used]
 
 
 def mutate_shell(path, wt, base, head, timeout, budget):
@@ -288,6 +379,7 @@ def mutate_python(path, wt, base, head, timeout, test_map, py_lines):
 
 def main(argv):
     rng, as_json, strict, timeout, cap, py_lines, deadline = None, False, False, 300, 200, 40, None
+    reason_globs = []
     args = list(argv)
     while args:
         a = args.pop(0)
@@ -295,6 +387,10 @@ def main(argv):
             as_json = True
         elif a == "--strict":
             strict = True
+        elif a == "--reasons":
+            if not args or not args[0] or args[0].startswith("-"):
+                die(USAGE)
+            reason_globs.append(args.pop(0))
         elif a in ("--timeout", "--max", "--py-lines", "--deadline"):
             if not args or not args[0].isdigit():
                 die(USAGE)
@@ -346,6 +442,7 @@ def main(argv):
         DEADLINE[0] = time.monotonic() + deadline
     report = []
     try:
+        reasons = read_reasons(files, reason_globs, head, root) if reason_globs else {}
         test_map = read_test_map(wt)
         budget = [cap]
         for f in files:
@@ -353,43 +450,57 @@ def main(argv):
                 report.append(mutate_python(f, wt, base, head, timeout, test_map, py_lines))
             elif is_shell(f, wt):
                 report.append(mutate_shell(f, wt, base, head, timeout, budget))
+        unused = accept(report, reasons)
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=root, capture_output=True)
         shutil.rmtree(wt, ignore_errors=True)
         shutil.rmtree(scratch, ignore_errors=True)
         subprocess.run(["git", "worktree", "prune"], cwd=root, capture_output=True)
 
-    counts = {"killed": 0, "survived": 0, "invalid": 0, "timed out": 0}
+    counts = {"killed": 0, "survived": 0, "invalid": 0, "timed out": 0, "accepted": 0}
     for e in report:
         for m in e["mutants"]:
             counts[m["result"]] = counts.get(m["result"], 0) + 1
-    counted = counts["killed"] + counts["survived"] + counts["timed out"]
+    counted = counts["killed"] + counts["survived"] + counts["timed out"] + counts["accepted"]
+    accepted = f"{counts['accepted']} accepted with a reason, " if reason_globs else ""
     summary = (f"{counts['killed'] + counts['timed out']} of {counted} mutants killed, "
-               f"{counts['survived']} survived, {counts['invalid']} invalid, "
+               f"{counts['survived']} survived, {accepted}{counts['invalid']} invalid, "
                f"in {sum(1 for e in report if e['status'] == 'mutated')} file(s)")
     status = "fail" if counts["survived"] else ("skip" if not counted else "pass")
     if as_json:
         print(json.dumps({"check": "mutate", "status": status, "base": base, "head": head,
-                          "files": report, "counts": counts, "summary": summary}))
+                          "files": report, "counts": counts, "unused_reasons": unused,
+                          "summary": summary}))
     else:
         for e in report:
             if e["status"] != "mutated":
                 extra = f" ({'; '.join(e.get('detail', []))})" if e.get("detail") else ""
-                print(f"{e['file']}: {e['status']}{extra}")
+                say(f"{e['file']}: {e['status']}{extra}")
                 continue
-            print(f"{e['file']}: tested by {e['test']}")
+            say(f"{e['file']}: tested by {e['test']}")
             for m in e["mutants"]:
                 flag = "SURVIVED" if m["result"] == "survived" else m["result"]
                 code = f"  [{m['code']}]" if m["code"] and m["result"] == "survived" else ""
-                print(f"  {e['file']}:{m['line']}  {m['op']:<28} {flag}{code}")
+                if m["result"] == "accepted":
+                    code = f"  ({m['reason']})"
+                say(f"  {e['file']}:{m['line']}  {m['op']:<28} {flag}{code}")
             why = e.get("truncated")
             if why == "max":
-                print(f"  (stopped at --max {cap} mutants)")
+                say(f"  (stopped at --max {cap} mutants)")
             elif why == "deadline":
-                print(f"  (stopped at --deadline {deadline} seconds)")
+                say(f"  (stopped at --deadline {deadline} seconds)")
             elif why == "mutmut":
-                print("  (mutmut stopped at its time limit)")
-        print(f"mutate: {summary}")
+                say("  (mutmut stopped at its time limit)")
+        say(f"mutate: {summary}")
+        for u in unused:
+            say(f"  {u['file']}:{u['line']} {u['op']}: no surviving mutant matches this reason ({u['source']})")
+        if reason_globs and counts["survived"]:
+            say(f"mutate: {counts['survived']} surviving mutant(s) with no reason. Kill each with a test, or "
+                  f"give the reason in a file this range changes that matches {' or '.join(reason_globs)}:")
+            for e in report:
+                for m in e["mutants"]:
+                    if m["result"] == "survived":
+                        say(f"  - `{e['file']}:{m['line']} {squeeze(m['op'])}`: <why no test should notice this>")
     return 1 if strict and counts["survived"] else 0
 
 

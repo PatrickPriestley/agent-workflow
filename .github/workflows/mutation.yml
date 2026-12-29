@@ -3,8 +3,10 @@ name: mutation
 # Do the tests notice when the lines a pull request changes are broken? bin/mutate
 # mutates each changed line of a shell script that has a test beside it, and hands
 # changed Python files to mutmut with the test .mutate-tests names, then reports which
-# mutants survived. Report only for now: the job passes whatever survives, and the
-# report is in the job summary.
+# mutants survived. The job fails on a survivor, unless a plan (docs/plans/) or a change
+# record (docs/changes/) that the pull request adds or changes gives the reason, as a
+# list item: - `FILE:LINE OP`: why no test should notice this. The report, with the
+# line to write for each survivor, is in the job summary.
 
 on:
   pull_request:
@@ -32,14 +34,15 @@ jobs:
         run: pip install 'mutmut[patch]==2.5.1'
       - name: bin/mutate's own tests
         run: bash bin/mutate.test.sh
-      - name: Mutate the lines this pull request changes (report only)
-        # shell: bash adds pipefail, so a usage or setup failure of bin/mutate fails the
-        # step instead of hiding behind tee. Survivors do not: without --strict it exits 0.
-        # --deadline keeps the run inside the job limit; the report below still runs.
+      - name: Mutate the lines this pull request changes
+        # shell: bash adds pipefail, so bin/mutate's exit code fails the step instead of
+        # hiding behind tee: 1 for a survivor without a reason (--strict), 2 for a usage
+        # or setup failure. --deadline keeps the run inside the job limit; the report
+        # below still runs.
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: bin/mutate "origin/$BASE_REF..HEAD" --max 60 --timeout 120 --deadline 1500 | tee "$RUNNER_TEMP/mutate.txt"
+        run: bin/mutate "origin/$BASE_REF..HEAD" --max 60 --timeout 120 --deadline 1500 --strict --reasons 'docs/plans/*.md' --reasons 'docs/changes/*.md' | tee "$RUNNER_TEMP/mutate.txt"
       - name: Write the report to the job summary
         if: always()
         shell: bash
@@ -47,7 +50,7 @@ jobs:
           {
             echo '## Mutation report'
             echo
-            echo 'A **SURVIVED** mutant is a change to a line this pull request touches that no test noticed.'
+            echo 'A **SURVIVED** mutant is a change to a line this pull request touches that no test noticed. It fails this job until a test kills it, or a plan or change record in this pull request gives the reason.'
             echo
             echo '```'
             cat "$RUNNER_TEMP/mutate.txt" 2>/dev/null || echo "bin/mutate wrote no report"
