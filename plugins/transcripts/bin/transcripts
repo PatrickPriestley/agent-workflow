@@ -11,6 +11,7 @@
   transcripts redact < lines > redacted-lines
   transcripts grade [DIR] [--session ID]... [--repo-dir DIR] [--store [--new]]
   transcripts grade --transcript FILE [--cwd DIR]
+  transcripts pushes --transcript FILE... [--cwd DIR]
   transcripts sheet [DIR] [--session ID]... [--repo-dir DIR] [--labels DIR]
   transcripts sheet --transcript FILE... --out DIR [--labels DIR]
   transcripts accuracy [DIR] [--labels DIR]
@@ -1966,6 +1967,38 @@ SHEET_USAGE = ("usage: transcripts sheet [DIR] [--session ID]... [--repo-dir DIR
                "sheet --transcript FILE... --out DIR [--labels DIR]")
 
 
+def cmd_pushes(args):
+    """One JSON line a transcript file: was the diff reviewed before each push of code (grade/pushes.py)."""
+    files, cwd, i = [], None, 0
+    while i < len(args):
+        if args[i] in ("--transcript", "--cwd") and i + 1 < len(args):
+            if args[i] == "--transcript":
+                files.append(args[i + 1])
+            else:
+                cwd = args[i + 1]
+            i += 2
+        else:
+            files = []
+            break
+    if not files:
+        say("usage: transcripts pushes --transcript FILE... [--cwd DIR]")
+        return 2
+    sys.dont_write_bytecode = True  # no __pycache__ beside the plugin's code
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "grade"))
+    import fields
+    import pushes
+    rc = 0
+    for path in files:
+        try:
+            found = pushes.measure(read_transcript(path), os.path.abspath(cwd) if cwd else None)
+        except (OSError, fields.Unparsable) as e:
+            say(f"{path}: {e}")
+            rc = 1
+            continue
+        print(json.dumps(dict(session=os.path.basename(path).split(".")[0], **found)))
+    return rc
+
+
 def cmd_sheet(args):
     o = labels_args(args, SHEET_USAGE, ("only", "repo", "labels", "out"))
     if o is None:
@@ -2920,6 +2953,8 @@ def main(argv):
         return cmd_messages(argv[1:])
     if argv[:1] == ["grade"]:
         return cmd_grade(argv[1:])
+    if argv[:1] == ["pushes"]:
+        return cmd_pushes(argv[1:])
     if argv[:1] == ["sheet"]:
         return cmd_sheet(argv[1:])
     if argv[:1] == ["accuracy"]:

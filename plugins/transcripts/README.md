@@ -54,6 +54,7 @@ In the order a session passes through them:
     transcripts redact < lines
     transcripts grade [DIR] [--session ID]... [--repo-dir DIR] [--store]
     transcripts grade --transcript FILE [--cwd DIR]
+    transcripts pushes --transcript FILE... [--cwd DIR]
     transcripts judge [DIR] [--session ID]... [--repo-dir DIR] [--judge claude|opencode] [--limit N] [--store] [--verbose]
     transcripts judge --transcript FILE --record FILE [--judge claude|opencode]
     transcripts judge --repeats [DIR] (--session ID... | --limit N) [--again]
@@ -691,6 +692,26 @@ login prompt, and no Codex or Cursor login goes into a cloud environment (the re
 `grade/fixtures/agents/made-up/` holds the invented Codex and Cursor files the tests run `probe`
 on, and the samples it must give for them. They are shaped like the record's assumptions, not
 like anything a real agent wrote.
+
+## Was the diff reviewed before the push
+
+`transcripts pushes --transcript FILE...` prints one JSON line a transcript file: for each
+`git push` that ran after the session had written code, whether an `agent-review code` that ran
+to its end marker came between the first code written and the push (rule 5 of
+`AGENT-WORKFLOW.md`). The verdict is `pass`, `fail`, `unclear` (the only review before a push
+ran with its output sent elsewhere, so no end marker is in the transcript) or `not_applicable`
+(no push after code). It reads the calls as the field graders do, with no model, and needs no
+skill to have been loaded.
+
+It is a measure and not an eighth grader: no person has labelled sessions for it, so it has no
+measured error and no row in `report`. Its limits are in `grade/pushes.py`: code written before
+the session or by a subagent is not seen; a push by another tool is not a push here; any
+complete review after the first code counts, however much was written after it.
+
+On this machine's own sessions on 2026-12-29 (295 files under `~/.claude/projects`, 77 with a
+call): 2 sessions pushed after writing code, 36 pushes, none without a review before it. Both
+were sessions in this repository. Two sessions show that the command runs on real transcripts
+and nothing about how often the rule is followed.
 
 ## What is verified against the real system
 
