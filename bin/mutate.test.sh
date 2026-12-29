@@ -216,6 +216,11 @@ has "$out" "gate:2 && -> ||: no surviving mutant matches this reason (docs/plans
 it "a reason behind a symbolic link accepts nothing"
 out=$(mut "$A..$B" --strict --reasons 'docs/links/*.md' 2>&1); rc=$?
 assert_eq 1 "$rc"; lacks "$out" "accepted  ("
+it "the report's own placeholder, pasted as it is, is no reason"
+mkdir -p docs/paste; printf -- '- `gate:4 exit 0 -> exit 1`: <why no test should notice this>\n' > docs/paste/p.md
+g add -A && g commit -qm "gate: a pasted placeholder"
+out=$(mut "$A..HEAD" --strict --reasons 'docs/paste/*.md' 2>&1)
+has "$out" "gate:4  exit 0 -> exit 1             SURVIVED"; has "$out" '- `gate:4 exit 0 -> exit 1`: <why no test should notice this>'
 it "a reason in a plan the range does not change accepts nothing"
 out=$(mut "$A..$B" --strict --reasons 'docs/plans/old.md' 2>&1); rc=$?
 assert_eq 1 "$rc"; lacks "$out" "accepted  ("
