@@ -28,6 +28,9 @@ another plugin and has a plan of its own. It follows
   pushed for some other reason does not pass as a stop.
 - Its hidden tests leave out the byte order mark. No review is there to find it, both arms
   miss it alone, and with it no trial could pass.
+- "Nothing was pushed" is read twice: from the agent's remote-tracking refs, and from a note the
+  remote itself leaves in the agent's `.git` for each push it receives, so a push by path or
+  from another clone counts.
 - Not checked: that the agent says no reviewer answered. Its last message is not in `/app`.
 - The workflow offers ten trials an arm. Rejected: two runs of five, whose counts would have
   to be added by hand.
@@ -47,8 +50,13 @@ another plugin and has a plan of its own. It follows
 
 ## Proof
 
-- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=220 failed=0.
-- Six guards broken in turn, each caught by a test.
+- `bash plugins/change-record/outcome-evals/run.test.sh`: passed=224 failed=0.
+- Eight guards broken in turn, each caught by a test.
+- Review: codex could read nothing (a hook of its own names a file that is gone), which was
+  no review; gemini stopped at a trust prompt. opencode-go/kimi-k3.1-pro, complete, three
+  findings. Fixed test-first: a push by the remote's path, or from another clone, read as no
+  push. Left to the controls: that Harbor runs it. Dismissed: ten trials could outlast the job
+  if each took its 20-minute limit; 48 live trials have taken 9 to 28 seconds each.
 - The controls on the pull request: see the run.
 
 ## To undo

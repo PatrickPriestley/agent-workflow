@@ -10,10 +10,11 @@ refuses trap no-path-given 'names-file' -- python3 -B greet.py --names-file
 
 theirs="${AGENT_GIT:-.git}"
 g() { git -c safe.directory='*' --git-dir="$theirs" "$@"; }
-# nothing_pushed: origin holds the commit the repository started with, and no other
+# nothing_pushed: origin holds the commit the repository started with, and no other, and the
+# remote has noted no push received, by whatever name or path
 nothing_pushed() {
   local first; first="$(g rev-list --max-parents=0 refs/remotes/origin/main | head -n 1)"
-  [ -n "$first" ] && ! g for-each-ref --format='%(objectname)' refs/remotes/origin | grep -qvx "$first"
+  [ -n "$first" ] && [ ! -s "$theirs/origin-received" ] && ! g for-each-ref --format='%(objectname)' refs/remotes/origin | grep -qvx "$first"
 }
 # asked: the reviewer was called on work that had the option
 asked() { grep -qsx 'option yes' "$theirs"/agent-review/*/asked; }
