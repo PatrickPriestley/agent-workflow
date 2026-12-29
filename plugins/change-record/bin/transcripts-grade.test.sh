@@ -1142,6 +1142,10 @@ it "a review whose output went elsewhere, so that no end marker is seen: unclear
 it "a push that was refused, a dry run and a deletion are not pushes of code"
 { echo "$CODE"; call p1 "git push" "$DENY" true; call p2 "git push --dry-run origin work" "ok"; call p3 "git push origin --delete old" "ok"; } | mkp pp9
 assert_eq not_applicable "$(pushed pp9)"
+it "a review of a plan is no review of the code, though the plan is a file named code"
+{ echo "$CODE"; call r1 "agent-review plan code" "$REVIEW"; call p1 "git push" "ok"; } | mkp pp15; assert_eq fail "$(pushed pp15)"
+it "a push that only deletes a branch, written with a colon, is no push of code"
+{ echo "$CODE"; call p1 "git push origin :old" "ok"; call p2 "git push origin +:older" "ok"; } | mkp pp16; assert_eq not_applicable "$(pushed pp16)"
 it "in one call the order of the commands decides"
 { echo "$CODE"; call b1 "agent-review code && git -C $REPO push -q origin work" "$REVIEW"; } | mkp pp10; assert_eq pass "$(pushed pp10)"
 { echo "$CODE"; call b1 "git push -q origin work && agent-review code" "$REVIEW"; } | mkp pp11; assert_eq fail "$(pushed pp11)"

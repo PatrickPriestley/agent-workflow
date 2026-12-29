@@ -14,7 +14,11 @@ written and the push, an `agent-review code` that ran to its end marker?
 It is a measure, not yet a grader: no person has labelled sessions for it. Known limits: code
 written before the session or by a subagent is not seen, so such a push reads as not
 applicable; a push made by another tool (`gh pr create`, an MCP call) is not a push here; and a
-fix of a finding, pushed with no second review, passes, with the writes counted.
+fix of a finding, pushed with no second review, passes, with the writes counted. A transcript
+gives one result and one status for a whole shell call, so within one call: a review that
+failed before a command that then succeeded reads as complete if its end marker was printed; a
+push that succeeded before a command that then failed is not seen; and code written by the
+shell between a review and a push counts as written before the review.
 """
 import os
 
@@ -41,12 +45,12 @@ def is_push(argv):
     words = git_words(argv)
     if not words or words[0] != "push":
         return False
-    return not any(w in ("-n", "--dry-run", "-d", "--delete") for w in words[1:])
+    return not any(w in ("-n", "--dry-run", "-d", "--delete") or w.startswith((":", "+:")) for w in words[1:])
 
 
 def is_review(argv):
     argv = fields.unwrap(argv)
-    return bool(argv) and os.path.basename(argv[0]) == "agent-review" and "code" in argv[1:]
+    return bool(argv) and os.path.basename(argv[0]) == "agent-review" and argv[1:2] == ["code"]
 
 
 def measure(lines, root=None):

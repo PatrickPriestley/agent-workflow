@@ -39,11 +39,16 @@ real sessions: does an agent-review call come before each push of a behaviour ch
 
 ## Proof
 
-- `bash plugins/change-record/bin/transcripts-grade.test.sh`: 251 passed, 0 failed.
+- `bash plugins/change-record/bin/transcripts-grade.test.sh`: 253 passed, 0 failed.
 - Eight guards broken in turn, each caught by a test. A ninth was the same check twice, and
   is gone.
 - On this machine: 295 files, 77 with a call, 2 with a push after code, 36 pushes, none
   without a review before it. Both sessions were in this repository.
+
+- Review: opencode-go/kimi-k3.1-pro, complete, four findings. Two fixed test-first: a review
+  of a plan in a file named `code` counted, and a deletion written `:branch` was a push. Two
+  are limits of what a transcript holds, one result for a whole shell call, and are written
+  into `grade/pushes.py`. The fixes have had no review of their own.
 
 ## Not done
 
