@@ -257,5 +257,47 @@ if [ -z "${SCAFFOLDING_CHECK:-}" ]; then
   done
 fi
 
+# The chain (AGENT-WORKFLOW.md, "The chain"): a pull request names its plan, a plan its spec, a
+# spec its intent. What is named must be in the head commit.
+chain() {  # NAME: a repository with an intent, a spec that names it and a plan that names the spec
+  repo "$1"; mkdir -p docs/plans docs/specs docs/intent
+  printf '# Intent\n' > docs/intent/2026-12-01-x.md
+  printf '# Spec\n\nIntent: docs/intent/2026-12-01-x.md\n' > docs/specs/2026-12-01-x.md
+  printf '# Plan\n\n**Spec:** `docs/specs/2026-12-01-x.md`\n' > docs/plans/2026-12-01-x.md
+  printf 'bye\n' >> lib.txt
+}
+planned=$'Say bye.\n\nPlan: docs/plans/2026-12-01-x.md\nTier: 1'
+it "chain: a pull request whose plan, spec and intent are all there passes, with no warning"
+chain c1; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$planned")" 2>&1)"; assert_eq 0 "$?"; has "$out" "record-check: ok tier=1"; lacks "$out" "warning"
+it "chain: a plan named in the body but not in the head commit fails"
+chain c2; rm docs/plans/2026-12-01-x.md; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$planned")" 2>&1)"; assert_eq 1 "$?"; has "$out" "the plan docs/plans/2026-12-01-x.md is named in the PR body but not in the head commit"
+it "chain: a plan that names a spec that is not there fails"
+chain c3; rm docs/specs/2026-12-01-x.md; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$planned")" 2>&1)"; assert_eq 1 "$?"; has "$out" "docs/plans/2026-12-01-x.md names the spec docs/specs/2026-12-01-x.md, which is not in the head commit"
+it "chain: a spec that names an intent that is not there fails"
+chain c4; rm docs/intent/2026-12-01-x.md; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$planned")" 2>&1)"; assert_eq 1 "$?"; has "$out" "docs/specs/2026-12-01-x.md names the intent docs/intent/2026-12-01-x.md, which is not in the head commit"
+it "chain: a plan with no spec is whole: a routine change needs only the plan"
+chain c5; printf '# Plan\n' > docs/plans/2026-12-01-x.md; commit "feat: x"
+out="$(bash "$RC" --body "$(body "$planned")" 2>&1)"; assert_eq 0 "$?"
+it "chain: a broken chain is an ::error under --github and a problem under --json"
+chain c6; rm docs/specs/2026-12-01-x.md; commit "feat: x"
+out="$(bash "$RC" --github --body "$(body "$planned")" 2>&1)"; has "$out" "::error::record-check: docs/plans/2026-12-01-x.md names the spec"
+out="$(bash "$RC" --json --body "$(body "$planned")" 2>/dev/null)"; assert_eq "fail True" "$(printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], any("names the spec" in p for p in d["problems"]))')"
+it "chain: a tier 1 pull request that changes code and names no plan passes, with a warning"
+repo c7; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body $'Say bye.\n\nTier: 1')" 2>&1)"; assert_eq 0 "$?"; has "$out" "record-check: warning: this pull request names no plan"
+out="$(bash "$RC" --github --body "$(body $'Say bye.\n\nTier: 1')" 2>&1)"; has "$out" "::warning::record-check: this pull request names no plan"
+it "chain: no warning for tier 0, for a pull request with a record, or under --json"
+out="$(bash "$RC" --body "$(body $'Tidy.\n\nTier: 0')" 2>&1)"; lacks "$out" "warning"
+out="$(bash "$RC" --json --body "$(body $'Say bye.\n\nTier: 1')" 2>&1)"; lacks "$out" "warning"
+record docs/changes/2026-11-07-y.md 1 open; commit "docs: record"
+out="$(bash "$RC" --body "$(body 'Change: docs/changes/2026-11-07-y.md')" 2>&1)"; assert_eq 0 "$?"; lacks "$out" "warning"
+it "chain: a path that only looks like a plan (in a URL, or not on a Plan: line) is not taken for one"
+repo c8; printf 'bye\n' >> lib.txt; commit "feat: x"
+out="$(bash "$RC" --body "$(body $'See docs/plans/2026-12-01-gone.md for more.\nPlan: https://example.com/docs/plans/2026-12-01-gone.md\n\nTier: 0')" 2>&1)"; assert_eq 0 "$?"
+
 printf 'passed=%d failed=%d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
