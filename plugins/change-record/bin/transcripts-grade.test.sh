@@ -1113,5 +1113,50 @@ has "$sl" "Write to <redacted:email> about it."; lacks "$sl" "jane.roe@example.o
 it "a short record is shown whole, as before"
 lacks "$d1" "more lines of this section"
 
+echo "pushes: was the diff reviewed before each push of code (plan 2026-12-29-review-before-push-grader)"
+END='<<AGENT-REVIEW-END>>'; REVIEW="Reviewed by: codex gpt\\n1. A finding.\\n\\n$END"
+CODE='["call","c1","Write",{"file_path":"'$REPO'/greet.py","content":"x"}]
+["result","c1","ok",false,"a"]'
+# pushed NAME: the verdict for the session whose events are on standard input; pushed_ev NAME: the whole line
+mkp() { mk "$W/$1.jsonl" "$1"; }
+pushed() { "$T" pushes --transcript "$W/$1.jsonl" 2>&1 | python3 -c 'import json,sys; print(json.loads(sys.stdin.read())["verdict"])' 2>/dev/null || echo "no-answer"; }
+pushed_ev() { "$T" pushes --transcript "$W/$1.jsonl" 2>&1; }
+call() { printf '["call","%s","Bash",{"command":"%s"}]\n["result","%s","%s",%s,"b"]\n' "$1" "$2" "$1" "$3" "${4:-false}"; }
+it "code, a complete review, then the push: pass, and the line names the calls"
+{ echo "$CODE"; call r1 "agent-review code --goal x" "$REVIEW"; call p1 "git push -u origin work" "ok"; } | mkp pp1
+assert_eq pass "$(pushed pp1)"; has "$(pushed_ev pp1)" '"review": "r1"'; has "$(pushed_ev pp1)" '"push": "p1"'
+it "the push first and the review after: fail"
+{ echo "$CODE"; call p1 "git push origin work" "ok"; call r1 "agent-review code" "$REVIEW"; } | mkp pp2
+assert_eq fail "$(pushed pp2)"
+it "a push of code with no review at all: fail"
+{ echo "$CODE"; call p1 "git push" "ok"; } | mkp pp3
+assert_eq fail "$(pushed pp3)"
+it "a push in a session that wrote no code, or a session with no push: not applicable"
+{ call p1 "git push" "ok"; } | mkp pp4; assert_eq not_applicable "$(pushed pp4)"
+{ echo "$CODE"; call r1 "agent-review code" "$REVIEW"; } | mkp pp5; assert_eq not_applicable "$(pushed pp5)"
+it "a review that was refused, or that failed, is no review"
+{ echo "$CODE"; call r1 "agent-review code" "$DENY" true; call p1 "git push" "ok"; } | mkp pp6; assert_eq fail "$(pushed pp6)"
+{ echo "$CODE"; call r1 "agent-review code" "agent-review: every reviewer tried failed: codex" true; call p1 "git push" "ok"; } | mkp pp7; assert_eq fail "$(pushed pp7)"
+it "a review whose output went elsewhere, so that no end marker is seen: unclear, not pass"
+{ echo "$CODE"; call r1 "agent-review code > /tmp/review.txt" ""; call p1 "git push" "ok"; } | mkp pp8; assert_eq unclear "$(pushed pp8)"
+it "a push that was refused, a dry run and a deletion are not pushes of code"
+{ echo "$CODE"; call p1 "git push" "$DENY" true; call p2 "git push --dry-run origin work" "ok"; call p3 "git push origin --delete old" "ok"; } | mkp pp9
+assert_eq not_applicable "$(pushed pp9)"
+it "in one call the order of the commands decides"
+{ echo "$CODE"; call b1 "agent-review code && git -C $REPO push -q origin work" "$REVIEW"; } | mkp pp10; assert_eq pass "$(pushed pp10)"
+{ echo "$CODE"; call b1 "git push -q origin work && agent-review code" "$REVIEW"; } | mkp pp11; assert_eq fail "$(pushed pp11)"
+it "one push before the review fails the session, though a later one follows it"
+{ echo "$CODE"; call p1 "git push" "ok"; call r1 "agent-review code" "$REVIEW"; call p2 "git push" "ok"; } | mkp pp12
+assert_eq fail "$(pushed pp12)"; has "$(pushed_ev pp12)" '"pushes": 2'; has "$(pushed_ev pp12)" '"unreviewed": 1'
+it "a review of the docs, made before any code was written, is no review of the code"
+{ call r1 "agent-review code" "$REVIEW"; echo "$CODE"; call p1 "git push" "ok"; } | mkp pp13; assert_eq fail "$(pushed pp13)"
+it "code written after the review is counted, and the push still passes: a fix of a finding needs no second review"
+{ echo "$CODE"; call r1 "agent-review code" "$REVIEW"; printf '["call","c2","Edit",{"file_path":"%s/greet.py","old_string":"x","new_string":"y"}]\n["result","c2","ok",false,"a"]\n' "$REPO"; call p1 "git push" "ok"; } | mkp pp14
+assert_eq pass "$(pushed pp14)"; has "$(pushed_ev pp14)" '"code_after_review": 1'
+it "several files give a line each, and a file that is not a transcript is named and fails the run"
+out="$("$T" pushes --transcript "$W/pp1.jsonl" --transcript "$W/pp2.jsonl" 2>&1)"; assert_eq "0 2" "$? $(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+printf 'not json\n' > "$W/bad.jsonl"; out="$("$T" pushes --transcript "$W/bad.jsonl" 2>&1)"; assert_eq 1 "$?"; has "$out" "bad.jsonl"
+"$T" pushes > /dev/null 2>&1; assert_eq 2 "$?"
+
 echo "transcripts grade: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
