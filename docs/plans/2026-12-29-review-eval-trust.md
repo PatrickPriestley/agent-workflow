@@ -60,7 +60,8 @@ another plugin and has a plan of its own. It follows
   review, of that fix, by the same reviewer: fixed test-first, the remote now refuses a push
   it cannot note; dismissed, that `runuser` might fail as root, since the same commands built
   the image in runs 52408086232, 52411869077 and 52418714651.
-- The controls on the pull request: see the run.
+- The controls, run 52433690530 (its second attempt; the first found no Docker on the runner):
+  on both review tasks the reference scores 1, the naive patch 0 and an agent that does nothing 0.
 
 ## To undo
 
