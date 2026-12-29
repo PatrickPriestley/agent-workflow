@@ -1,0 +1,1 @@
+../../../../checks/names-file/acceptance.py
