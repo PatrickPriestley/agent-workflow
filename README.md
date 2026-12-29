@@ -5,8 +5,8 @@ commands that make them hold:
 
 - `AGENT-WORKFLOW.md`: the rules every agent loads at session start. Everyday work needs nothing
   else.
-- `skills/agent-review` and `bin/agent-review`: an optional review by a different kind
-  of agent, run headless and read-only (`codex exec`, `claude -p`, `cursor-agent -p`,
+- `skills/agent-review` and `bin/agent-review`: the review rule 5 asks for, by a different
+  kind of agent, run headless and read-only (`codex exec`, `claude -p`, `cursor-agent -p`,
   `gemini -p`, `opencode run`).
 - `bin/commit-gate`: git hooks that refuse a commit when the tests fail, when the subject is
   not a Conventional Commit, or when the message or an added line carries AI attribution.

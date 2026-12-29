@@ -110,7 +110,7 @@ assert_eq 1 "$(grep -c 'AGENT-WORKFLOW.md' "$H/.claude/CLAUDE.md")"
 
 it "--wire regenerates the Cursor rule when the rules change"
 R="$TMPROOT/repocopy"; mkdir -p "$R"; cp "$here/install.sh" "$here/AGENT-WORKFLOW.md" "$R/"
-printf '\n7. **Extra rule for the test.**\n' >> "$R/AGENT-WORKFLOW.md"
+printf '\n8. **Extra rule for the test.**\n' >> "$R/AGENT-WORKFLOW.md"
 HOME="$H" bash "$R/install.sh" --dev --wire >/dev/null 2>&1
 grep -q 'Extra rule for the test' "$H/.cursor/rules/agent-workflow.mdc" && ok || bad "Cursor rule went stale"
 grep -q 'Extra rule for the test' "$here/AGENT-WORKFLOW.md" && bad "the test edited the real rules file" || ok

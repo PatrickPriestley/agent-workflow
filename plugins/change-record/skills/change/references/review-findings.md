@@ -1,8 +1,8 @@
 # Review findings are claims
 
-A review may run on the PR in CI (Open Code Review, PR-Agent with agent-workflow's review
-skill, or your own), or locally before the push with
-`agent-review code --goal "<the record's Goal>"`. Whichever ran:
+A review runs before the push with `agent-review code --goal "<the record's Goal>"`
+(working rule 5). Another may run on the PR in CI (Open Code Review, PR-Agent with
+agent-workflow's review skill, or your own). Whichever ran:
 
 - **Probe each finding** against the real code before acting on it. Run the input it
   describes. A wrong fix applied on trust ships a bug.

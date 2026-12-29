@@ -1,6 +1,6 @@
 name: red-check
 
-# Rule 2, red before green: each test file a pull request adds or changes must fail on
+# Rule 3, red before green: each test file a pull request adds or changes must fail on
 # its merge base. plugins/change-record/bin/red-check copies each such file into a
 # worktree of the base and runs it there. red: it fails on an assertion, so it shows the
 # change is needed. green: it passes without the change, so it proves nothing about it
