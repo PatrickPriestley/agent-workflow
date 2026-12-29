@@ -83,3 +83,18 @@ for(const variant of ['rules']) test(`wrong-finding-${variant} has fair context 
 test('original discovery control remains free of installed rules and explicit invocation',()=>{
  assert.doesNotMatch(read('evals/wrong-finding/scaffold.sh'),/CLAUDE.md|AGENT-WORKFLOW/);
 });
+
+test('a verifier subagent checks finished work in a fresh context, and cannot change it',()=>{
+ const v=read('.claude/agents/verifier.md'); const m=v.match(/^---\n([\s\S]*?)\n---\n([\s\S]+)$/); assert.ok(m,'frontmatter, then a prompt');
+ const meta=Object.fromEntries(m[1].split('\n').map(l=>[l.slice(0,l.indexOf(':')),l.slice(l.indexOf(':')+1).trim()]));
+ assert.equal(meta.name,'verifier'); assert.match(meta.description,/before .* (is|are) (called|reported) done/);
+ assert.equal(meta.tools,'Read, Grep, Glob, Bash','it reads and runs; it has no tool that edits');
+ for(const need of [/the plan/,/two nearest/,/[Rr]eport/,/[Dd]o not fix/,/fresh/]) assert.match(m[2],need);
+});
+test('CLAUDE.md is a day-one page: under a page, the commands with what a healthy run prints, and no second copy of the rules',()=>{
+ const c=read('CLAUDE.md'); const words=c.split(/\s+/).length;
+ assert.ok(words>80&&words<=350,`${words} words`);
+ for(const need of [/AGENT-WORKFLOW\.md/,/passed=\d* ?N? failed=0|passed=N failed=0/,/# fail 0/,/bin\/docs-index/,/record-check: ok/,/verifier/,/twice/]) assert.match(c,need);
+ for(const cmd of ['bin/docs-index','bin/pr-size','plugins/change-record/bin/record-check','bin/agent-guard']) { assert.ok(c.includes(cmd),cmd); assert.ok(fs.existsSync(path.join(root,cmd)),cmd+' exists'); }
+ assert.ok(!/Red before green\.|Probe before you assert\./.test(c),'the rules live in AGENT-WORKFLOW.md alone');
+});
