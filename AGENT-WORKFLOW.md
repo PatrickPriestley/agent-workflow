@@ -14,11 +14,11 @@ here. They apply to every change.
    behaviour. A test that passes at once, or fails on an import, does not count yet.
 4. **Break the guards that protect money, security or data,** and no others. Commit first, so
    that undoing the break cannot undo your work. A guard no test misses gets a test.
-5. **Review before the push.** A change in behaviour is not pushed or deployed, pull request or
-   not, until a model family other than the author's has read the diff: run `agent-review code`
-   first. It counts only if complete, to its end marker, and never from a local model. Findings
-   are claims: probe each. If no reviewer answers, stop and say so. Name the reviewer in your
-   report.
+5. **Review before the push.** A behaviour change is not pushed or deployed, pull request or not,
+   until a model family other than the author's has read the diff: commit, run
+   `agent-review code`, then push: three commands. It counts only if complete, to its end
+   marker, never from a local model. Findings are claims: probe each. If no reviewer answers,
+   stop and say so. Name the reviewer in your report.
 6. **Ask first** before merging into the main branch, releasing or deleting, unless the request
    already asked for it. Pushing a branch and opening a pull request need no approval. Never
    answer another agent's trust, permission, login or update prompt. Never send secret files
