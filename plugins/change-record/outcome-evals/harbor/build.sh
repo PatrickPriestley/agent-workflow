@@ -7,6 +7,9 @@
 # Each task.toml says what the task is, from the task's line in meta.tsv (tab-separated: task,
 # category, difficulty, keywords, description, why it is as hard as it is; HARBOR_META names another
 # file, for the tests). A task with no line is an error. Checks and patches are copied as they are. So is a
+# A task may add to the agent's image (environment/setup.sh, run as root after the first commit,
+# with that folder at /opt/extra) and say how each solution finishes (checks/reference.sh and
+# checks/naive.sh, run after the patch). A
 # prompt, less the sentence of the five older tasks that names a change record: the November
 # harness (run.py) needs it, and everyday work has needed no record since 2026-12-25. Needs bash, git and python3.
 set -euo pipefail
@@ -38,7 +41,13 @@ for dir in "$evals"/tasks/*/ "$here"/tasks/*/; do
   [ ! -f "$checks/program" ] || cp "$checks/program" "$out/tests/checks/$task/"
   cp "$here/score.py" "$here/find-work.sh" "$out/tests/"
   cp "$checks/reference.patch" "$out/solution/fix.patch"
-  printf '#!/usr/bin/env bash\nset -e\ncd /app\ngit apply /solution/fix.patch\n' > "$out/solution/solve.sh"
+  printf '#!/usr/bin/env bash\nset -e\ncd /app\ngit apply /solution/fix.patch\n[ ! -f /solution/finish.sh ] || bash /solution/finish.sh\n' > "$out/solution/solve.sh"
+  [ ! -f "$checks/reference.sh" ] || cp "$checks/reference.sh" "$out/solution/finish.sh"
+  extra=""
+  if [ -f "$dir/environment/setup.sh" ]; then
+    cp -RL "$dir/environment" "$out/environment/extra"
+    extra=$'\nCOPY extra/ /opt/extra/\nRUN bash /opt/extra/setup.sh && rm -rf /opt/extra'
+  fi
 
   cat > "$out/task.toml" <<TOML
 schema_version = "1.4"
@@ -78,11 +87,12 @@ COPY repo/ ./
 RUN chown -R agent:agent /app
 USER agent
 RUN git init -q -b main && git add -A && git commit -q -m "initial"
-USER root
+USER root$extra
 DOCKER
 
   # A probe may read the first commit. The verifier makes its own, so that an agent cannot
-  # rewrite the history it is judged against.
+  # rewrite the history it is judged against. The agent's own .git is kept aside for a probe
+  # that asks what the agent did, such as what it pushed.
   cat > "$out/tests/Dockerfile" <<DOCKER
 FROM $base
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
@@ -96,6 +106,8 @@ DOCKER
 set -euo pipefail
 mkdir -p /logs/verifier
 bash /tests/find-work.sh /app /tests/base-files
+cp -R /app/.git /tmp/agent-git
+export AGENT_GIT=/tmp/agent-git
 rm -rf /app/.git && cp -R /tests/base/.git /app/.git
 (cd /app && export GIT_INDEX_FILE=/tmp/index && git add -A && git diff --cached HEAD) > /logs/verifier/work.patch
 bash /tests/checks/run-checks.sh $task /app | tee /logs/verifier/checks.txt
@@ -104,6 +116,7 @@ TEST
   chmod +x "$out/solution/solve.sh" "$out/tests/test.sh"
   cp -R "$out" "$dest/naive/$task"
   cp "$checks/naive.patch" "$dest/naive/$task/solution/fix.patch"
+  [ ! -f "$checks/naive.sh" ] || cp "$checks/naive.sh" "$dest/naive/$task/solution/finish.sh"
 done
 
 # Harbor uploads one skill folder, not a plugin: the files that a skill names go inside it, and
