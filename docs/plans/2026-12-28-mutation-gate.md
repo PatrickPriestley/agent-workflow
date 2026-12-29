@@ -56,7 +56,7 @@ to the offer of "a CI gate that fails on survivors the change record does not ac
 
 ## Proof
 
-- `bash bin/mutate.test.sh`: 71 pass, with mutmut 2.5.1 on Python 3.12 for the Python part (65
+- `bash bin/mutate.test.sh`: 80 pass, with mutmut 2.5.1 on Python 3.12 for the Python part (74
   without it). Sections 7 and 8 failed first (commit `8d71e3d`): 19 failures, the option a
   usage error and the workflow without `--strict`.
 - Guards: nine broken by hand in `bin/mutate`, one at a time; the suite failed on each (a
@@ -88,6 +88,27 @@ to the offer of "a CI gate that fails on survivors the change record does not ac
   mutate: usage: mutate [BASE..HEAD] ... [--reasons GLOB]...
   exit 2
   ```
+
+## Review
+
+`agent-review code`, complete with its end marker. `Reviewed by: codex gpt-6-astra (Codex
+default)`. Five findings, each probed:
+
+1. No evidence from a real runner. True, and still open: see Not verified.
+2. A reason's text could start a workflow command in the step log (`::warning::` as the file
+   name of a reason that matches nothing, `##[warning]` inside a reason). Confirmed by a
+   failing test. Every line of the text report now goes through one function that breaks both
+   forms, and a code fence. This also covers file names and mutated code, which the report
+   printed before this change.
+3. Reasons were read from the worktree after the tests had run there, so a test could write
+   its own. Confirmed by a failing test. They are now read from the head commit, before any
+   test runs.
+4. Two mutants of one operator on one line shared a name, so one reason accepted both.
+   Confirmed by a failing test. They are now numbered (`-n -> -z #1`).
+5. A list item in a code fence counted as a reason. Confirmed by a failing test. Fences and
+   HTML comments are skipped.
+
+Each fix's guard was then broken by hand, and the suite failed.
 
 ## Not verified
 
