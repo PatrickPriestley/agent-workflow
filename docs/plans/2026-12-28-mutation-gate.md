@@ -56,7 +56,7 @@ to the offer of "a CI gate that fails on survivors the change record does not ac
 
 ## Proof
 
-- `bash bin/mutate.test.sh`: 80 pass, with mutmut 2.5.1 on Python 3.12 for the Python part (74
+- `bash bin/mutate.test.sh`: 82 pass, with mutmut 2.5.1 on Python 3.12 for the Python part (76
   without it). Sections 7 and 8 failed first (commit `8d71e3d`): 19 failures, the option a
   usage error and the workflow without `--strict`.
 - Guards: nine broken by hand in `bin/mutate`, one at a time; the suite failed on each (a
@@ -109,6 +109,11 @@ default)`. Five findings, each probed:
    HTML comments are skipped.
 
 Each fix's guard was then broken by hand, and the suite failed.
+
+A second pass by the same reviewer, complete, repeated finding 1 and added one: a fence of four
+backticks was closed by a line of three, and a fence line with text after it closed a fence.
+Confirmed by a failing test, and fixed: a fence closes only on its own character, at least as
+long, with nothing after it.
 
 ## Not verified
 
